@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, Store } from 'lucide-react'
+import { FlowContinuity } from '../components/FlowContinuity'
 import { CATEGORY_LABEL, getMerchant } from '../data/merchants'
 import { useProject } from '../context/ProjectContext'
 import { buildMaterialList, formatMoney } from '../lib/bom'
@@ -49,14 +50,16 @@ export function MaterialsPage() {
       </p>
       <h1 className="h2">独立用料表</h1>
       <p className="lead">
-        根据「{list.roomName} · {list.styleLabel}」自动生成，点击材料可查看商家报价与介绍。
+        接着上一步最终效果「{list.roomName} · {list.styleLabel}」自动生成；点击材料查看商家报价与介绍。
       </p>
 
       {render.imageUrl && (
-        <figure className="panel mat-hero">
-          <img src={render.imageUrl} alt={render.title} />
-          <figcaption>依据最终喜欢的效果配料</figcaption>
-        </figure>
+        <FlowContinuity
+          partLabel="第二部分 · 选料"
+          title="用料依据：上一步最终效果"
+          baselineLabel="配料基线效果图"
+          baselineImage={render.imageUrl}
+        />
       )}
 
       <section className="panel summary">

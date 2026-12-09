@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowLeft, ClipboardList, Download, Sparkles } from 'lucide-react'
+import { FlowContinuity } from '../components/FlowContinuity'
 import { StepRail } from '../components/StepRail'
 import { EXAMPLE_RENDERS } from '../data/exampleRenders'
 import { useProject } from '../context/ProjectContext'
@@ -58,17 +59,25 @@ export function RendersPage() {
 
   return (
     <main className="page">
-      <StepRail step="renders" />
+      <StepRail step="renders" phase="part2" />
       <button className="back-link" onClick={() => navigate('/studio')}>
-        <ArrowLeft size={16} /> 返回工作室
+        <ArrowLeft size={16} /> 返回改图（上一步）
       </button>
       <p className="brand muted" style={{ marginBottom: 6 }}>
         宅境 · 效果图库
       </p>
-      <h1 className="h2">我家空间效果图</h1>
+      <h1 className="h2">接着最终效果下载 / 选料</h1>
       <p className="lead" style={{ marginBottom: 14 }}>
-        下载最终效果图，或进入选料区生成独立用料表与商家报价。
+        默认使用你改到满意的最新成图；下载或生成用料表都接这一版。
       </p>
+      {active?.imageUrl && (
+        <FlowContinuity
+          partLabel="第二部分 · 收尾"
+          title="当前最终效果"
+          baselineLabel="将下载 / 选料的这一版"
+          baselineImage={active.imageUrl}
+        />
+      )}
 
       {project.renders.length === 0 ? (
         <section className="panel empty" style={{ padding: 20 }}>

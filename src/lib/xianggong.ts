@@ -24,11 +24,11 @@ export const DEPTH_PIPELINE: PipelineStep[] = [
 ]
 
 export const REVISE_CHIPS = [
+  { id: 'sofa-color', label: '换沙发颜色', op: 'precise_redraw' as const, hint: '精准重绘' },
+  { id: 'floor-wood', label: '地面改木地板', op: 'precise_redraw' as const, hint: '精准重绘' },
+  { id: 'no-lamp', label: '不要这个吊灯', op: 'precise_redraw' as const, hint: '精准重绘' },
   { id: 'warm', label: '光线再暖一点', op: 'lighting_redraw' as const, hint: '光影重绘' },
-  { id: 'bright', label: '再明亮通透些', op: 'lighting_redraw' as const, hint: '光影重绘' },
   { id: 'sofa', label: '沙发换成布艺', op: 'precise_redraw' as const, hint: '精准重绘' },
-  { id: 'floor', label: '地面改原木色', op: 'precise_redraw' as const, hint: '精准重绘' },
-  { id: 'less', label: '软装再简洁一点', op: 'precise_redraw' as const, hint: '精准重绘' },
   { id: 'texture', label: '质感再细腻', op: 'texture_enhance' as const, hint: '质感增强' },
 ]
 

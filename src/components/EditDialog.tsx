@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ImagePlus, MessageSquare, Send, X } from 'lucide-react'
+import { ImagePlus, Library, Send, X } from 'lucide-react'
 import { REVISE_CHIPS, detectReviseOp, opLabel, type PipelineOp } from '../lib/xianggong'
 import type { ChatMessage, RenderResult, StyleReference } from '../types'
 
@@ -8,6 +8,8 @@ interface Props {
   onClose: () => void
   roomName: string
   latestReady: RenderResult | null
+  /** 历史成图，用于版本条（最新在前） */
+  history?: RenderResult[]
   activeRef: StyleReference | null
   messages: ChatMessage[]
   busy: boolean
@@ -17,6 +19,7 @@ interface Props {
   onSend: (text: string) => void
   onRevise: (text: string, op: PipelineOp) => void
   onDepth: () => void
+  onOpenLibrary?: () => void
 }
 
 export function EditDialog({
@@ -24,6 +27,7 @@ export function EditDialog({
   onClose,
   roomName,
   latestReady,
+  history = [],
   activeRef,
   messages,
   busy,
@@ -33,6 +37,7 @@ export function EditDialog({
   onSend,
   onRevise,
   onDepth,
+  onOpenLibrary,
 }: Props) {
   const [text, setText] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
@@ -61,9 +66,13 @@ export function EditDialog({
     onSend(t)
   }
 
-  const previewLeft =
-    latestReady?.referenceUrl ?? activeRef?.dataUrl ?? null
-  const previewRight = latestReady?.imageUrl ?? activeRef?.dataUrl ?? null
+  // 第二部分始终以上一步最终成图为「当前基线」
+  const baseline = latestReady?.imageUrl ?? null
+  const prev =
+    latestReady?.referenceUrl ??
+    history.find((h) => h.id === latestReady?.parentId)?.imageUrl ??
+    activeRef?.dataUrl ??
+    null
 
   return (
     <div className="edit-dialog-root" role="dialog" aria-modal="true" aria-label="AI 修改对话框">
@@ -72,7 +81,7 @@ export function EditDialog({
         <header className="edit-dialog-head">
           <div>
             <p className="brand muted" style={{ margin: 0, fontSize: '0.8rem' }}>
-              宅境 · AI 对话修改
+              第二部分 · 接着上一步最终效果
             </p>
             <h2 className="h2" style={{ margin: '2px 0 0', fontSize: '1.15rem' }}>
               用喜欢的图改「{roomName}」
@@ -85,26 +94,36 @@ export function EditDialog({
 
         <div className="edit-dialog-preview">
           <figure>
-            {previewLeft ? (
-              <img src={previewLeft} alt="参考或修改前" />
-            ) : (
-              <div className="edit-ph">上传喜欢的图</div>
-            )}
-            <figcaption>{latestReady?.parentId ? '修改前' : '喜欢的图'}</figcaption>
+            {prev ? <img src={prev} alt="上一步" /> : <div className="edit-ph">上一步</div>}
+            <figcaption>上一步 / 参考</figcaption>
           </figure>
           <figure>
-            {previewRight ? (
-              <img src={previewRight} alt="当前效果" />
+            {baseline ? (
+              <img src={baseline} alt="当前最终效果" />
             ) : (
-              <div className="edit-ph">生成后显示</div>
+              <div className="edit-ph">当前最终效果</div>
             )}
             <figcaption>
               {latestReady
-                ? `我家 · ${opLabel(latestReady.pipeline ?? 'depth_render')}`
-                : '我家效果'}
+                ? `当前最终 · ${opLabel(latestReady.pipeline ?? 'depth_render')}`
+                : '当前最终效果'}
             </figcaption>
           </figure>
         </div>
+
+        {history.length > 1 && (
+          <div className="edit-versions">
+            {history
+              .filter((h) => h.status === 'ready' && h.imageUrl)
+              .slice(0, 6)
+              .map((h, i) => (
+                <figure key={h.id} className={h.id === latestReady?.id ? 'on' : ''}>
+                  <img src={h.imageUrl} alt={h.title} />
+                  <figcaption>{i === 0 ? '最新' : `v${history.length - i}`}</figcaption>
+                </figure>
+              ))}
+          </div>
+        )}
 
         <div className="edit-dialog-chat">
           {messages.map((m) => (
@@ -166,7 +185,7 @@ export function EditDialog({
             />
             <input
               className="field edit-input"
-              placeholder="说说哪里不合适，或描述想改成什么样…"
+              placeholder="告诉我哪里不对，我帮你改"
               value={text}
               disabled={busy}
               onChange={(e) => setText(e.target.value)}
@@ -185,15 +204,30 @@ export function EditDialog({
             </button>
           </div>
 
-          <button
-            type="button"
-            className="btn btn-accent btn-block"
-            disabled={busy || !activeRef}
-            onClick={onDepth}
-          >
-            <MessageSquare size={16} />
-            {latestReady ? '按当前喜欢的图重新出图' : '深度出图 · 放到我家'}
-          </button>
+          {onOpenLibrary && (
+            <button
+              type="button"
+              className="btn btn-accent btn-block"
+              disabled={busy}
+              onClick={() => {
+                onClose()
+                onOpenLibrary()
+              }}
+            >
+              <Library size={16} />
+              从素材库同步并重新生成
+            </button>
+          )}
+          {!onOpenLibrary && (
+            <button
+              type="button"
+              className="btn btn-accent btn-block"
+              disabled={busy || !activeRef}
+              onClick={onDepth}
+            >
+              按当前喜欢的图重新出图
+            </button>
+          )}
         </div>
       </div>
 
@@ -269,6 +303,25 @@ export function EditDialog({
           text-align: center;
           font-size: .72rem;
           color: var(--ink-soft);
+        }
+        .edit-versions {
+          display: flex; gap: 8px; overflow-x: auto;
+          padding: 10px 16px 0;
+        }
+        .edit-versions figure {
+          margin: 0; flex: 0 0 64px;
+        }
+        .edit-versions img {
+          width: 64px; height: 48px; object-fit: cover;
+          border-radius: 8px; display: block;
+          border: 1px solid var(--line);
+        }
+        .edit-versions figure.on img {
+          outline: 2px solid var(--accent);
+        }
+        .edit-versions figcaption {
+          margin-top: 2px; text-align: center;
+          font-size: .65rem; color: var(--ink-soft);
         }
         .edit-dialog-chat {
           flex: 1;

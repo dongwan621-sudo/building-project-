@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { Library, MessageSquare, Send } from 'lucide-react'
 import { AssetLibraryDialog } from '../components/AssetLibraryDialog'
 import { EditDialog } from '../components/EditDialog'
+import { FlowContinuity } from '../components/FlowContinuity'
 import { RenderConfigForm } from '../components/RenderConfigForm'
 import { StepRail } from '../components/StepRail'
 import type { LibraryAsset } from '../data/assetLibrary'
@@ -30,6 +31,7 @@ export function StudioPage() {
     addRender,
     updateRender,
     selectRoom,
+    setActiveRender,
   } = useProject()
   const plan = project.floorPlan
   const [input, setInput] = useState('')
@@ -38,6 +40,7 @@ export function StudioPage() {
   const [pipelineLabel, setPipelineLabel] = useState('')
   const [dialogOpen, setDialogOpen] = useState(false)
   const [libraryOpen, setLibraryOpen] = useState(false)
+  const [showPart1Form, setShowPart1Form] = useState(false)
   const [spaceType, setSpaceType] = useState('living')
   const [furniture, setFurniture] = useState<string[]>(
     FURNITURE_BY_SPACE.living.slice(0, 3),
@@ -150,7 +153,6 @@ export function StudioPage() {
       createdAt: Date.now(),
       attachments: [asset.src],
     })
-    // 等状态写入后再出图：用本次选中的 ref 直接跑
     await runDepthWithRef(
       ref,
       `把素材库「${asset.title}」用到我家${room.name}`,
@@ -159,9 +161,12 @@ export function StudioPage() {
 
   async function runDepthWithRef(ref: StyleReference, prompt?: string) {
     if (busy) return
+    // 衔接：上一版最终成图作为「改图前」基线
+    const prevFinal = project.renders.find((r) => r.status === 'ready' && r.imageUrl)
+    const prevFinalUrl = prevFinal?.imageUrl
     setBusy(true)
     setRenderProgress(0)
-    setPipelineLabel('准备把新喜欢的图放到我家…')
+    setPipelineLabel('接着上一版最终效果，换新图出图…')
     const draftId = `rd-draft-${Date.now()}`
     const styleName = ref.name
     const spaceLabel =
@@ -178,8 +183,9 @@ export function StudioPage() {
       roomName: room.name,
       prompt: promptText,
       styleIds: [ref.id, ...project.styleRefs.map((s) => s.id)],
-      referenceUrl: ref.dataUrl,
+      referenceUrl: prevFinalUrl ?? ref.dataUrl,
       pipeline: 'depth_render',
+      parentId: prevFinal?.id,
       preview: {
         palette: ['#ccc', '#bbb', '#aaa'],
         mood: '生成中',
@@ -201,12 +207,16 @@ export function StudioPage() {
         prompt: promptText,
         styleRefs: [ref, ...project.styleRefs],
         pipeline: 'depth_render',
+        parentId: prevFinal?.id,
+        previousImageUrl: prevFinalUrl,
       })
       updateRender(draftId, {
         ...result,
         id: draftId,
         status: 'ready',
-        referenceUrl: ref.dataUrl,
+        // 左侧对比：上一版最终效果；风格参考仍在 styleRefs
+        referenceUrl: prevFinalUrl ?? ref.dataUrl,
+        parentId: prevFinal?.id,
         preview: {
           ...result.preview,
           furnishings: furniture.length ? furniture : result.preview.furnishings,
@@ -215,7 +225,7 @@ export function StudioPage() {
       addMessage({
         id: `m-${Date.now()}`,
         role: 'assistant',
-        content: `已把「${styleName}」应用到你家「${room.name}」。若不满意，可再换素材库或上传新图。`,
+        content: `已接着上一版最终效果，把「${styleName}」应用到「${room.name}」。可继续对话微调，或去下载/选料。`,
         createdAt: Date.now(),
         attachments: result.imageUrl ? [result.imageUrl] : undefined,
       })
@@ -396,38 +406,186 @@ export function StudioPage() {
     }
   }
 
+  const inPart2 = !!latestReady?.imageUrl
+  const readyHistory = project.renders.filter((r) => r.status === 'ready' && r.imageUrl)
+
+  function setActiveIfNeeded() {
+    if (latestReady) setActiveRender(latestReady.id)
+  }
+
   return (
     <main className="page studio-page">
-      <StepRail step="studio" />
+      <StepRail step="studio" phase={inPart2 ? 'part2' : 'part1'} />
       <p className="brand muted" style={{ marginBottom: 6 }}>
-        宅境 · 效果生成
-      </p>
-      <h1 className="h2">整屋结构已就绪，配置需求出效果图</h1>
-      <p className="lead">
-        基于完整 CAD / 三维空间，选择空间类型、家具需求，点选或上传喜欢的参考图后一键生成。
+        宅境 · {inPart2 ? '第二部分 · 接着改图' : '第一部分 · 出图'}
       </p>
 
-      <RenderConfigForm
-        spaceType={spaceType}
-        onSpaceType={onSpaceTypeChange}
-        furniture={furniture}
-        onToggleFurniture={toggleFurniture}
-        styleRefs={project.styleRefs}
-        selectedStyleId={selectedStyleId ?? activeRef?.id ?? null}
-        onSelectStyle={setSelectedStyleId}
-        onUploadStyle={(files) => void onUpload(files)}
-        onRemoveStyle={removeStyleRef}
-        onPickInspiration={pickInspiration}
-        onOpenLibrary={() => setLibraryOpen(true)}
-        busy={busy}
-        onGenerate={() => void runDepth()}
-        roomHint={`${room.name} · 层高 ${floorPlan.ceilingHeightM}m`}
-      />
+      {!inPart2 ? (
+        <>
+          <FlowContinuity
+            partLabel="第一部分"
+            title="整屋结构已就绪，配置需求出效果图"
+            subtitle="基于上一步 CAD / 三维，选择空间类型、家具与参考图后生成。生成后将自动进入第二部分继续改图。"
+            baselineLabel="上一步：三维空间底座"
+            nextHint="完成后进入第二部分"
+          />
+          <RenderConfigForm
+            spaceType={spaceType}
+            onSpaceType={onSpaceTypeChange}
+            furniture={furniture}
+            onToggleFurniture={toggleFurniture}
+            styleRefs={project.styleRefs}
+            selectedStyleId={selectedStyleId ?? activeRef?.id ?? null}
+            onSelectStyle={setSelectedStyleId}
+            onUploadStyle={(files) => void onUpload(files)}
+            onRemoveStyle={removeStyleRef}
+            onPickInspiration={pickInspiration}
+            onOpenLibrary={() => setLibraryOpen(true)}
+            busy={busy}
+            onGenerate={() => void runDepth()}
+            roomHint={`${room.name} · 层高 ${floorPlan.ceilingHeightM}m`}
+          />
+        </>
+      ) : (
+        <>
+          <FlowContinuity
+            partLabel="第二部分"
+            title="接着上一步最终效果继续改"
+            subtitle="换素材库图片、对话微调，都基于当前最终成图；满意后再下载与选料。"
+            baselineLabel="上一步最终效果（将作为改图基线）"
+            baselineImage={latestReady.imageUrl}
+            nextHint="满意后 → 下载 / 选料"
+          />
+
+          <section className="panel compare-panel">
+            <div className="row space-between" style={{ marginBottom: 8 }}>
+              <strong>当前最终效果</strong>
+              <span className="chip">{opLabel(latestReady.pipeline ?? 'depth_render')}</span>
+            </div>
+            <div className="compare-grid">
+              <figure>
+                <img
+                  src={
+                    latestReady.referenceUrl ??
+                    activeRef?.dataUrl ??
+                    latestReady.imageUrl
+                  }
+                  alt="参考/上一步"
+                />
+                <figcaption>
+                  {latestReady.parentId ? '上一版最终效果' : '参考图'}
+                </figcaption>
+              </figure>
+              <figure>
+                <img src={latestReady.imageUrl} alt="当前最终" />
+                <figcaption>我家 · {latestReady.roomName}</figcaption>
+              </figure>
+            </div>
+            <div className="stack" style={{ marginTop: 12 }}>
+              <button
+                className="btn btn-primary btn-block"
+                disabled={busy}
+                onClick={() => setLibraryOpen(true)}
+              >
+                <Library size={16} />
+                不喜欢？去素材库换一张喜欢的图
+              </button>
+              <button
+                className="btn btn-accent btn-block"
+                disabled={busy}
+                onClick={() => setDialogOpen(true)}
+              >
+                <MessageSquare size={16} />
+                打开对话：接着当前效果微调
+              </button>
+            </div>
+          </section>
+
+          <section className="panel chat-panel">
+            <strong>快捷修改（基于当前最终效果）</strong>
+            <div className="revise-row" style={{ marginTop: 10 }}>
+              {REVISE_CHIPS.map((chip) => (
+                <button
+                  key={chip.id}
+                  className="revise-chip"
+                  disabled={busy}
+                  onClick={() => void runRevise(chip.label, chip.op)}
+                >
+                  {chip.label}
+                  <em>{chip.hint}</em>
+                </button>
+              ))}
+            </div>
+            <div className="chat-compose" style={{ marginTop: 10 }}>
+              <input
+                className="field"
+                placeholder="告诉我哪里不对，我帮你改"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') void sendChat()
+                }}
+              />
+              <button
+                className="btn btn-primary send-btn"
+                onClick={() => void sendChat()}
+                disabled={!input.trim() || busy}
+                aria-label="发送"
+              >
+                <Send size={18} />
+              </button>
+            </div>
+            <div className="stack" style={{ marginTop: 10 }}>
+              <button
+                className="btn btn-ghost btn-block"
+                onClick={() => {
+                  setActiveIfNeeded()
+                  navigate('/renders')
+                }}
+              >
+                满意了 · 下载这张最终效果图
+              </button>
+              <button
+                className="btn btn-ghost btn-block"
+                onClick={() => navigate(`/materials/${latestReady.id}`)}
+              >
+                接着用这张效果 · 生成用料表
+              </button>
+              <button
+                className="btn btn-ghost btn-block"
+                onClick={() => setShowPart1Form((v) => !v)}
+              >
+                {showPart1Form ? '收起第一部分表单' : '重新配置第一部分需求再出图'}
+              </button>
+            </div>
+            <div ref={chatEnd} />
+          </section>
+
+          {showPart1Form && (
+            <RenderConfigForm
+              spaceType={spaceType}
+              onSpaceType={onSpaceTypeChange}
+              furniture={furniture}
+              onToggleFurniture={toggleFurniture}
+              styleRefs={project.styleRefs}
+              selectedStyleId={selectedStyleId ?? activeRef?.id ?? null}
+              onSelectStyle={setSelectedStyleId}
+              onUploadStyle={(files) => void onUpload(files)}
+              onRemoveStyle={removeStyleRef}
+              onPickInspiration={pickInspiration}
+              onOpenLibrary={() => setLibraryOpen(true)}
+              busy={busy}
+              onGenerate={() => void runDepth()}
+              roomHint={`${room.name} · 层高 ${floorPlan.ceilingHeightM}m`}
+            />
+          )}
+        </>
+      )}
 
       {busy && (
         <section className="panel" style={{ padding: 12, marginBottom: 12 }}>
           <p style={{ margin: 0 }}>
-            {pipelineLabel || '生成中…'} {renderProgress}%
+            {pipelineLabel || '处理中…'} {renderProgress}%
           </p>
           <div className="mini-meter">
             <div style={{ width: `${renderProgress}%` }} />
@@ -435,110 +593,19 @@ export function StudioPage() {
         </section>
       )}
 
-      {latestReady?.imageUrl && (
-        <section className="panel compare-panel">
-          <div className="row space-between" style={{ marginBottom: 8 }}>
-            <strong>最新成图</strong>
-            <span className="chip">{opLabel(latestReady.pipeline ?? 'depth_render')}</span>
-          </div>
-          <div className="compare-grid">
-            <figure>
-              <img
-                src={latestReady.referenceUrl ?? activeRef?.dataUrl ?? latestReady.imageUrl}
-                alt="参考"
-              />
-              <figcaption>
-                {latestReady.parentId ? '修改前' : '喜欢的参考图'}
-              </figcaption>
-            </figure>
-            <figure>
-              <img src={latestReady.imageUrl} alt="我家效果" />
-              <figcaption>我家 · {latestReady.roomName}</figcaption>
-            </figure>
-          </div>
-          <button
-            className="btn btn-primary btn-block"
-            style={{ marginTop: 12 }}
-            disabled={busy}
-            onClick={() => setLibraryOpen(true)}
-          >
-            <Library size={16} />
-            不喜欢？去素材库换一张喜欢的图
-          </button>
-          <p className="muted" style={{ margin: '8px 0 0', textAlign: 'center' }}>
-            可搜索客户效果图，点选后自动用到你家空间
-          </p>
-        </section>
-      )}
-
-      <section className="panel chat-panel">
-        <div className="row space-between" style={{ marginBottom: 8 }}>
-          <strong>快捷修改</strong>
-          <button className="btn btn-ghost" style={{ minHeight: 36 }} onClick={() => setDialogOpen(true)}>
-            <MessageSquare size={16} /> 打开对话框
-          </button>
-        </div>
-        {latestReady && (
-          <div className="revise-row">
-            {REVISE_CHIPS.map((chip) => (
-              <button
-                key={chip.id}
-                className="revise-chip"
-                disabled={busy}
-                onClick={() => void runRevise(chip.label, chip.op)}
-              >
-                {chip.label}
-                <em>{chip.hint}</em>
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="chat-compose">
-          <input
-            className="field"
-            placeholder="例如：光线再暖一点 / 沙发换成布艺"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') void sendChat()
-            }}
-          />
-          <button
-            className="btn btn-primary send-btn"
-            onClick={() => void sendChat()}
-            disabled={!input.trim() || busy}
-            aria-label="发送"
-          >
-            <Send size={18} />
-          </button>
-        </div>
-        {latestReady && (
-          <div className="stack" style={{ marginTop: 10 }}>
-            <button className="btn btn-ghost btn-block" onClick={() => navigate('/renders')}>
-              下载效果图 / 进入选料区
-            </button>
-            <button
-              className="btn btn-ghost btn-block"
-              onClick={() => navigate(`/materials/${latestReady.id}`)}
-            >
-              按当前效果生成用料表
-            </button>
-          </div>
-        )}
-        <div ref={chatEnd} />
-      </section>
-
       <EditDialog
         open={dialogOpen}
         onClose={() => setDialogOpen(false)}
         roomName={room.name}
         latestReady={latestReady ?? null}
+        history={readyHistory}
         activeRef={activeRef ?? null}
         messages={project.messages}
         busy={busy}
         progress={renderProgress}
         pipelineLabel={pipelineLabel}
         onUpload={(files) => void onUpload(files)}
+        onOpenLibrary={() => setLibraryOpen(true)}
         onSend={(t) => {
           addMessage({
             id: `m-${Date.now()}`,
