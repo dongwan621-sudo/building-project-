@@ -2,6 +2,8 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { ProjectProvider } from './context/ProjectContext'
 import { LocaleProvider, useLocale } from './i18n/LocaleContext'
+import { AiDesignPage } from './pages/AiDesignPage'
+import { AiToolPage } from './pages/AiToolPage'
 import { FloorPlanPage } from './pages/FloorPlanPage'
 import { Home } from './pages/Home'
 import { InstallLanguagePage } from './pages/InstallLanguagePage'
@@ -30,6 +32,8 @@ function AppRoutes() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<Home />} />
+        <Route path="ai" element={<AiDesignPage />} />
+        <Route path="ai/:toolId" element={<AiToolPage />} />
         <Route path="scan" element={<Scan />} />
         <Route path="floorplan" element={<FloorPlanPage />} />
         <Route path="space" element={<SpacePage />} />

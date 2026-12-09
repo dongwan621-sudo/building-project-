@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { ImageIcon, MessageSquare, Send } from 'lucide-react'
 import { AssetLibraryDialog } from '../components/AssetLibraryDialog'
 import { EditDialog } from '../components/EditDialog'
+import { RecommendedTools } from '../components/RecommendedTools'
 import { RenderConfigForm } from '../components/RenderConfigForm'
 import { ScanGenerateBridge } from '../components/ScanGenerateBridge'
 import { StepRail } from '../components/StepRail'
@@ -410,6 +411,9 @@ export function StudioPage() {
       {!inPart2 ? (
         <>
           <p className="muted part1-kicker">{t('part1.label')}</p>
+          <div className="studio-tools">
+            <RecommendedTools />
+          </div>
           <RenderConfigForm
             spaceType={spaceType}
             onSpaceType={onSpaceTypeChange}
@@ -754,6 +758,7 @@ export function StudioPage() {
           font-weight: 600;
           letter-spacing: .02em;
         }
+        .studio-tools { margin: 8px 0 14px; }
         .quick-revise {
           padding: 14px;
           margin: 0 0 12px;

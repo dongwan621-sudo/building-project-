@@ -24,6 +24,8 @@ export type MessageKey =
   | 'home.lead'
   | 'home.ctaScan'
   | 'home.ctaStudio'
+  | 'home.ctaAi'
+  | 'ai.lead'
   | 'home.flowTitle'
   | 'home.flowChip'
   | 'home.flow1'
@@ -139,6 +141,8 @@ const zh: Dict = {
     '对着改造空间整屋拍照扫描，生成完整 CAD 平面与三维（尺寸精度约 90%）；再点选需求、上传喜欢的参考图，自动出空间效果图。',
   'home.ctaScan': '开始整屋扫描',
   'home.ctaStudio': '已有结构 · 去配置需求出效果图',
+  'home.ctaAi': 'AI设计 · 推荐工具',
+  'ai.lead': '毛坯设计、旧房改造、风格转换、家具替换，点选即可开始',
   'home.flowTitle': '完整工作流',
   'home.flowChip': '三部分串联',
   'home.flow1': '1. 整屋拍照扫描',
@@ -253,6 +257,8 @@ const en: Dict = {
     'Scan every room to build a full CAD plan and 3D space (~90% dimensional accuracy). Pick needs, upload style refs, and generate room renders.',
   'home.ctaScan': 'Start whole-home scan',
   'home.ctaStudio': 'Structure ready · Configure & render',
+  'home.ctaAi': 'AI Design · Recommended tools',
+  'ai.lead': 'Shell design, renovation, style transfer, furniture swap — tap to start',
   'home.flowTitle': 'Full workflow',
   'home.flowChip': '3 connected parts',
   'home.flow1': '1. Whole-home photo scan',

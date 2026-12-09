@@ -18,6 +18,7 @@ export function Layout() {
   const hideNav =
     !languageChosen ||
     pathname === '/' ||
+    pathname.startsWith('/ai') ||
     pathname.startsWith('/renders') ||
     pathname.startsWith('/materials')
 
