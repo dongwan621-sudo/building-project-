@@ -50,7 +50,7 @@ export function AiToolPage() {
     return (
       <main className="page">
         <p>未找到该工具</p>
-        <Link to="/ai">返回 AI设计</Link>
+        <Link to="/">返回首页</Link>
       </main>
     )
   }
@@ -204,12 +204,18 @@ export function AiToolPage() {
   return (
     <main className="page tool-page">
       <header className="tool-head">
-        <button type="button" className="back" onClick={() => navigate('/ai')}>
+        <button
+          type="button"
+          className="back"
+          onClick={() => navigate(tool.id === 'shell-design' ? '/studio' : '/ai')}
+        >
           <ArrowLeft size={18} />
         </button>
         <div>
           <p className="brand muted" style={{ margin: 0 }}>
-            AI设计 · 推荐工具
+            {tool.id === 'shell-design'
+              ? '第一部分 · 选参考图出效果'
+              : '第二部分 · 局部改图'}
           </p>
           <h1 className="h2" style={{ margin: '2px 0 0' }}>
             {tool.title}
@@ -217,8 +223,31 @@ export function AiToolPage() {
         </div>
       </header>
       <p className="lead" style={{ marginBottom: 14 }}>
-        {tool.description}
+        {tool.id === 'furniture-swap'
+          ? '上传你喜欢的单品（如沙发），自动替换到当前空间效果并重新出图。'
+          : tool.description}
       </p>
+      {tool.id === 'shell-design' && project.scanComplete && (
+        <button
+          type="button"
+          className="btn btn-primary btn-block"
+          style={{ marginBottom: 12 }}
+          onClick={() => navigate('/studio')}
+        >
+          进入毛坯设计表单（基于已扫描三维）
+        </button>
+      )}
+      {tool.id === 'furniture-swap' &&
+        project.renders.some((r) => r.status === 'ready' && r.imageUrl) && (
+          <button
+            type="button"
+            className="btn btn-primary btn-block"
+            style={{ marginBottom: 12 }}
+            onClick={() => navigate('/studio')}
+          >
+            在工作室上传喜欢的沙发并自动更换
+          </button>
+        )}
 
       <section className="panel upload-panel">
         <div className="row space-between" style={{ marginBottom: 10 }}>

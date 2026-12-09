@@ -1,7 +1,6 @@
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, ScanLine, Sparkles, Wand2 } from 'lucide-react'
+import { ArrowRight, ScanLine, Sparkles } from 'lucide-react'
 import { LanguagePicker } from '../components/LanguagePicker'
-import { RecommendedTools } from '../components/RecommendedTools'
 import { useProject } from '../context/ProjectContext'
 import { useLocale } from '../i18n/LocaleContext'
 
@@ -31,13 +30,6 @@ export function Home() {
             {t('home.ctaScan')}
             <ArrowRight size={18} />
           </button>
-          <button
-            className="btn btn-accent btn-block"
-            onClick={() => navigate('/ai')}
-          >
-            <Wand2 size={18} />
-            {t('home.ctaAi')}
-          </button>
           {project.scanComplete && (
             <button
               className="btn btn-ghost btn-block"
@@ -46,12 +38,16 @@ export function Home() {
               {t('home.ctaStudio')}
             </button>
           )}
+          {project.renders.some((r) => r.status === 'ready' && r.imageUrl) && (
+            <button
+              className="btn btn-accent btn-block"
+              onClick={() => navigate('/studio')}
+            >
+              {t('home.ctaPart2')}
+            </button>
+          )}
         </div>
       </header>
-
-      <section className="home-tools">
-        <RecommendedTools />
-      </section>
 
       <section className="home-flow panel">
         <div className="row space-between" style={{ marginBottom: 14 }}>
@@ -115,9 +111,6 @@ export function Home() {
           animation: float-y 5s ease-in-out infinite;
         }
         .home-cta { margin-top: 22px; }
-        .home-tools {
-          animation: rise-in .65s ease .05s both;
-        }
         .home-flow {
           padding: 18px 16px;
           animation: rise-in .7s ease .08s both;

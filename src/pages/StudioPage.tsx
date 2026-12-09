@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ImageIcon, MessageSquare, Send } from 'lucide-react'
+import { MessageSquare } from 'lucide-react'
 import { AssetLibraryDialog } from '../components/AssetLibraryDialog'
 import { EditDialog } from '../components/EditDialog'
-import { RecommendedTools } from '../components/RecommendedTools'
+import { FurnitureReplacePanel } from '../components/FurnitureReplacePanel'
 import { RenderConfigForm } from '../components/RenderConfigForm'
 import { ScanGenerateBridge } from '../components/ScanGenerateBridge'
 import { StepRail } from '../components/StepRail'
@@ -56,7 +56,6 @@ export function StudioPage() {
     FURNITURE_BY_SPACE.living.slice(0, 3),
   )
   const [selectedStyleId, setSelectedStyleId] = useState<string | null>(null)
-  const [quickText, setQuickText] = useState('')
   const chatEnd = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -411,9 +410,9 @@ export function StudioPage() {
       {!inPart2 ? (
         <>
           <p className="muted part1-kicker">{t('part1.label')}</p>
-          <div className="studio-tools">
-            <RecommendedTools />
-          </div>
+          <p className="lead" style={{ marginBottom: 10 }}>
+            户型平面与三维已就绪。选择空间与家具需求，点选或上传喜欢的参考图，生成你家空间效果。
+          </p>
           <RenderConfigForm
             spaceType={spaceType}
             onSpaceType={onSpaceTypeChange}
@@ -430,62 +429,6 @@ export function StudioPage() {
             onGenerate={() => void runDepth()}
             roomHint={`${room.name} · 层高 ${floorPlan.ceilingHeightM}m`}
           />
-          <section className="panel quick-revise">
-            <div className="row space-between" style={{ marginBottom: 10 }}>
-              <strong>{t('studio.quickTitle')}</strong>
-              <button
-                type="button"
-                className="open-dialog-btn"
-                disabled={busy}
-                onClick={() => setDialogOpen(true)}
-              >
-                <MessageSquare size={14} />
-                {t('studio.openDialog')}
-              </button>
-            </div>
-            <form
-              className="quick-row"
-              onSubmit={(e) => {
-                e.preventDefault()
-                const text = quickText.trim()
-                if (!text || busy) return
-                addMessage({
-                  id: `m-${Date.now()}`,
-                  role: 'user',
-                  content: text,
-                  createdAt: Date.now(),
-                })
-                setQuickText('')
-                setDialogOpen(true)
-                void runDepth(text)
-              }}
-            >
-              <input
-                className="quick-input"
-                value={quickText}
-                onChange={(e) => setQuickText(e.target.value)}
-                placeholder={t('studio.quickPlaceholder')}
-                disabled={busy}
-              />
-              <button
-                type="submit"
-                className="quick-send"
-                disabled={busy || !quickText.trim()}
-                aria-label="发送"
-              >
-                <Send size={16} />
-              </button>
-            </form>
-            <button
-              type="button"
-              className="gallery-fab"
-              onClick={() => setDialogOpen(true)}
-              aria-label="效果图"
-            >
-              <ImageIcon size={16} />
-              <span>{readyHistory.length}</span>
-            </button>
-          </section>
         </>
       ) : (
         <>
@@ -494,6 +437,34 @@ export function StudioPage() {
             roomId={room.id}
             render={latestReady}
             partLabel={t('part2.label')}
+          />
+
+          <FurnitureReplacePanel
+            roomName={room.name}
+            currentImage={latestReady?.imageUrl}
+            busy={busy}
+            onReplace={({ itemLabel, fromLabel, toLabel, likedItemUrl }) => {
+              const ref: StyleReference = {
+                id: `st-item-${Date.now()}`,
+                name: `喜欢的${itemLabel}`,
+                dataUrl: likedItemUrl,
+                tags: [itemLabel, '单品替换', toLabel],
+                uploadedAt: Date.now(),
+              }
+              addStyleRef(ref)
+              setSelectedStyleId(ref.id)
+              addMessage({
+                id: `m-${Date.now()}`,
+                role: 'user',
+                content: `上传喜欢的${itemLabel}，把「${fromLabel}」换成「${toLabel}」`,
+                createdAt: Date.now(),
+                attachments: [likedItemUrl],
+              })
+              void runRevise(
+                `在扫描「${room.name}」当前效果中，把${fromLabel}替换为用户上传的喜欢的${itemLabel}（${toLabel}）`,
+                'precise_redraw',
+              )
+            }}
           />
 
           <section className="panel style-pick">
@@ -547,10 +518,10 @@ export function StudioPage() {
           </section>
 
           <section className="panel revise-panel">
-            <p className="revise-kicker">二 · 打开对话：根据当前效果微调</p>
-            <strong>快速修改（基于扫描结构 + 当前生成效果）</strong>
+            <p className="revise-kicker">也可对话微调光影 / 材质</p>
+            <strong>快速修改（锁定扫描结构）</strong>
             <p className="muted" style={{ margin: '6px 0 0', fontSize: '.78rem' }}>
-              每次修改都锁定整屋扫描尺寸，只改材质 / 家具 / 光影。
+              满意后可下载效果，或按效果图查找相关产品与商家报价。
             </p>
             <div className="revise-grid">
               {REVISE_CHIPS.map((chip) => (
@@ -603,13 +574,13 @@ export function StudioPage() {
                   navigate('/renders')
                 }}
               >
-                满意了 · 下载效果
+                下载空间效果图
               </button>
               <button
                 className="btn btn-primary grow"
                 onClick={() => navigate(`/materials/${latestReady.id}`)}
               >
-                选产品用料 · 找商家
+                查产品 · 商家报价
               </button>
             </div>
             <button
@@ -757,81 +728,6 @@ export function StudioPage() {
           font-size: .78rem;
           font-weight: 600;
           letter-spacing: .02em;
-        }
-        .studio-tools { margin: 8px 0 14px; }
-        .quick-revise {
-          padding: 14px;
-          margin: 0 0 12px;
-          position: relative;
-        }
-        .open-dialog-btn {
-          display: inline-flex;
-          align-items: center;
-          gap: 5px;
-          padding: 6px 10px;
-          border-radius: 999px;
-          border: 1px solid var(--line-strong);
-          background: rgba(255,255,255,.7);
-          font-size: .78rem;
-          font-weight: 600;
-          color: var(--ink);
-        }
-        .quick-row {
-          display: flex;
-          gap: 8px;
-          align-items: center;
-        }
-        .quick-input {
-          flex: 1;
-          min-width: 0;
-          padding: 12px 14px;
-          border-radius: 14px;
-          border: 1px solid var(--line-strong);
-          background: rgba(255,255,255,.75);
-          font-size: .9rem;
-        }
-        .quick-send {
-          width: 44px;
-          height: 44px;
-          border-radius: 50%;
-          display: grid;
-          place-items: center;
-          background: var(--ink);
-          color: #fff;
-          flex-shrink: 0;
-        }
-        .quick-send:disabled {
-          opacity: .4;
-        }
-        .gallery-fab {
-          position: absolute;
-          right: 12px;
-          bottom: -6px;
-          transform: translateY(50%);
-          z-index: 2;
-          width: 48px;
-          height: 48px;
-          border-radius: 50%;
-          background: #1a1c19;
-          color: #f4f0e8;
-          display: grid;
-          place-items: center;
-          box-shadow: 0 8px 20px rgba(26,28,25,.25);
-        }
-        .gallery-fab span {
-          position: absolute;
-          top: -2px;
-          right: -2px;
-          min-width: 18px;
-          height: 18px;
-          padding: 0 4px;
-          border-radius: 999px;
-          background: var(--accent);
-          color: #fff;
-          font-size: .65rem;
-          font-weight: 700;
-          display: grid;
-          place-items: center;
         }
         .style-pick { padding: 14px; margin-bottom: 12px; }
         .linkish {
