@@ -1,0 +1,29 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { Layout } from './components/Layout'
+import { ProjectProvider } from './context/ProjectContext'
+import { FloorPlanPage } from './pages/FloorPlanPage'
+import { Home } from './pages/Home'
+import { RendersPage } from './pages/RendersPage'
+import { Scan } from './pages/Scan'
+import { SpacePage } from './pages/SpacePage'
+import { StudioPage } from './pages/StudioPage'
+
+export default function App() {
+  return (
+    <ProjectProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route element={<Layout />}>
+            <Route index element={<Home />} />
+            <Route path="scan" element={<Scan />} />
+            <Route path="floorplan" element={<FloorPlanPage />} />
+            <Route path="space" element={<SpacePage />} />
+            <Route path="studio" element={<StudioPage />} />
+            <Route path="renders" element={<RendersPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </ProjectProvider>
+  )
+}
