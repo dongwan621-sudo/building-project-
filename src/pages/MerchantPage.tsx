@@ -56,9 +56,6 @@ export function MerchantPage() {
           {merchant.name}
         </h1>
         <p className="lead">{merchant.tagline}</p>
-        <p className="muted" style={{ margin: '8px 0 0', fontSize: '.85rem' }}>
-          来自你喜欢的「{list.roomName} · {list.styleLabel}」效果相关产品，可查看报价并购买。
-        </p>
         <div className="meta-row">
           <span>
             <MapPin size={14} /> {merchant.city}
@@ -70,25 +67,13 @@ export function MerchantPage() {
         </div>
       </header>
 
-      <section className="panel block">
-        <strong>商家介绍</strong>
-        <p className="intro">{merchant.intro}</p>
-        <div className="tags">
-          {merchant.specialties.map((s) => (
-            <span key={s} className="chip">
-              {s}
-            </span>
-          ))}
-        </div>
-      </section>
-
-      <section className="panel block">
+      <section className="panel block buy-block">
         <div className="row space-between">
-          <strong>本单报价</strong>
+          <strong>相关产品报价</strong>
           <span className="quote-total">{formatMoney(quote.amount, locale)}</span>
         </div>
         <p className="muted" style={{ margin: '6px 0 12px' }}>
-          针对「{list.roomName} · {list.styleLabel}」用料 · {merchant.quoteNote}
+          「{list.roomName} · {list.styleLabel}」· {merchant.quoteNote}
         </p>
         <div className="quote-lines">
           {quote.lines.map((line) => (
@@ -102,38 +87,39 @@ export function MerchantPage() {
                   {CATEGORY_LABEL[line.sku.category]} · {line.qty}
                   {line.sku.unit} × {formatMoney(line.sku.unitPrice, locale)}
                 </p>
-                <p className="muted" style={{ margin: '2px 0 0', fontSize: '.72rem' }}>
-                  {line.note}
-                </p>
               </div>
               <span>{formatMoney(line.amount, locale)}</span>
             </div>
           ))}
         </div>
+        <button
+          className="btn btn-accent btn-block"
+          style={{ marginTop: 12 }}
+          onClick={() =>
+            addMessageLikeInquiry(merchant.name, formatMoney(quote.amount, locale))
+          }
+        >
+          按本单报价发起购买询价
+        </button>
+        <a className="btn btn-primary btn-block" style={{ marginTop: 8 }} href={`tel:${merchant.contact}`}>
+          <Phone size={16} /> 电话联系商家购买
+        </a>
       </section>
 
       <section className="panel block">
-        <strong>联系商家</strong>
+        <strong>商家介绍</strong>
+        <p className="intro">{merchant.intro}</p>
+        <div className="tags">
+          {merchant.specialties.map((s) => (
+            <span key={s} className="chip">
+              {s}
+            </span>
+          ))}
+        </div>
         <a className="phone" href={`tel:${merchant.contact}`}>
           <Phone size={16} /> {merchant.contact}
         </a>
-        <p className="muted" style={{ margin: '8px 0 0' }}>
-          演示数据：可对接真实商家入驻与在线询价。
-        </p>
       </section>
-
-      <button
-        className="btn btn-accent btn-block"
-        style={{ marginTop: 14 }}
-        onClick={() =>
-          addMessageLikeInquiry(merchant.name, formatMoney(quote.amount, locale))
-        }
-      >
-        按本单报价发起购买询价（演示）
-      </button>
-      <a className="btn btn-primary btn-block" style={{ marginTop: 8 }} href={`tel:${merchant.contact}`}>
-        <Phone size={16} /> 电话联系商家购买
-      </a>
 
       <style>{`
         .back-link {
