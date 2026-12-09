@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, ScanLine, Sparkles } from 'lucide-react'
+import { InstallAppBanner } from '../components/InstallAppBanner'
 import { LanguagePicker } from '../components/LanguagePicker'
 import { useProject } from '../context/ProjectContext'
 import { useLocale } from '../i18n/LocaleContext'
@@ -18,6 +19,7 @@ export function Home() {
         </div>
         <h1 className="h1">{t('home.headline')}</h1>
         <p className="lead">{t('home.lead')}</p>
+        <InstallAppBanner />
         <div className="home-cta stack">
           <button
             className="btn btn-primary btn-block"

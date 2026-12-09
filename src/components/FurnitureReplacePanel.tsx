@@ -6,6 +6,7 @@ import {
   searchWebItems,
   type ReplaceItemId,
 } from '../data/itemSearch'
+import { isNativeApp, takePhotoDataUrl } from '../lib/nativeApp'
 
 interface Props {
   roomName: string
@@ -182,7 +183,19 @@ export function FurnitureReplacePanel({
               type="button"
               className="upload-liked"
               disabled={busy}
-              onClick={() => cameraRef.current?.click()}
+              onClick={() => {
+                void (async () => {
+                  if (isNativeApp()) {
+                    const dataUrl = await takePhotoDataUrl()
+                    if (dataUrl) {
+                      setLikedUrl(dataUrl)
+                      setPickedName(`拍照的${opt.label}`)
+                      return
+                    }
+                  }
+                  cameraRef.current?.click()
+                })()
+              }}
             >
               {likedUrl && pickedName?.startsWith('拍照') ? (
                 <img src={likedUrl} alt="拍照单品" />
