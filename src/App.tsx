@@ -25,9 +25,14 @@ function App() {
 
   const threshold = catalog.thresholds[layout]
 
+  const layoutRows = useMemo(
+    () => catalog.properties.filter((p) => p.layout === layout) as Property[],
+    [layout],
+  )
+
   const listings = useMemo(() => {
     const q = deferredQuery.trim().toLowerCase()
-    let rows = catalog.properties.filter((p) => p.layout === layout) as Property[]
+    let rows = layoutRows
     if (q) {
       rows = rows.filter((p) =>
         [p.name, p.area, p.developer, p.note].join(' ').toLowerCase().includes(q),
@@ -43,7 +48,13 @@ function App() {
       return as - bs
     })
     return rows
-  }, [layout, deferredQuery, sort])
+  }, [layoutRows, deferredQuery, sort])
+
+  const filteredLowest = useMemo(() => {
+    return listings.find((p) => p.price != null) ?? null
+  }, [listings])
+
+  const isFiltering = deferredQuery.trim().length > 0
 
   const shareHints = LAYOUTS.slice(0, 4).map((item) => {
     const t = catalog.thresholds[item.key]
@@ -116,32 +127,50 @@ function App() {
         <div className="section-head">
           <h2>樓盤清單</h2>
           <p>
-            {threshold.label} 共 {threshold.count} 個單位紀錄
-            {threshold.price != null && (
+            {isFiltering ? (
               <>
-                ，最低入場約{' '}
-                <em>
-                  {formatPrice(threshold.price)}（{threshold.name}）
-                </em>
+                {threshold.label} 搜尋「{deferredQuery.trim()}」找到 {listings.length} 個
+                {filteredLowest && (
+                  <>
+                    ，最低約{' '}
+                    <em>
+                      {formatPrice(filteredLowest.price)}（{filteredLowest.name}）
+                    </em>
+                  </>
+                )}
+              </>
+            ) : (
+              <>
+                {threshold.label} 共 {threshold.count} 個單位紀錄
+                {threshold.price != null && (
+                  <>
+                    ，最低入場約{' '}
+                    <em>
+                      {formatPrice(threshold.price)}（{threshold.name}）
+                    </em>
+                  </>
+                )}
               </>
             )}
           </p>
         </div>
 
         <div className="toolbar">
-          <div className="chips" role="tablist" aria-label="間格篩選">
-            {LAYOUTS.map((item) => (
-              <button
-                key={item.key}
-                type="button"
-                role="tab"
-                aria-selected={layout === item.key}
-                className={`chip ${layout === item.key ? 'is-active' : ''}`}
-                onClick={() => setLayout(item.key)}
-              >
-                {item.short}
-              </button>
-            ))}
+          <div className="chips-wrap">
+            <div className="chips" role="tablist" aria-label="間格篩選">
+              {LAYOUTS.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={layout === item.key}
+                  className={`chip ${layout === item.key ? 'is-active' : ''}`}
+                  onClick={() => setLayout(item.key)}
+                >
+                  {item.short}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="filters">
@@ -165,17 +194,35 @@ function App() {
           </div>
         </div>
 
-        <div className="spotlight" key={layout}>
+        <div className="spotlight" key={`${layout}-${isFiltering ? deferredQuery : 'all'}`}>
           <div>
-            <p className="spotlight__kicker">{threshold.label} 入場門檻</p>
+            <p className="spotlight__kicker">
+              {isFiltering ? `${threshold.label} 篩選最低價` : `${threshold.label} 入場門檻`}
+            </p>
             <p className="spotlight__price">
-              {threshold.price == null ? '招標 / 待定' : `$${formatPrice(threshold.price)}`}
+              {isFiltering
+                ? filteredLowest
+                  ? `$${formatPrice(filteredLowest.price)}`
+                  : '暫無報價'
+                : threshold.price == null
+                  ? '招標 / 待定'
+                  : `$${formatPrice(threshold.price)}`}
             </p>
           </div>
           <div className="spotlight__meta">
-            <span>{threshold.name}</span>
-            <span>{threshold.area}</span>
-            <span>{formatSqft(threshold.sqft)}</span>
+            {isFiltering && filteredLowest ? (
+              <>
+                <span>{filteredLowest.name}</span>
+                <span>{filteredLowest.area}</span>
+                <span>{formatSqft(filteredLowest.sqft)}</span>
+              </>
+            ) : (
+              <>
+                <span>{threshold.name}</span>
+                <span>{threshold.area}</span>
+                <span>{formatSqft(threshold.sqft)}</span>
+              </>
+            )}
           </div>
         </div>
 
@@ -196,7 +243,7 @@ function App() {
               </div>
               <div className="property__mid">
                 <span>{item.area}</span>
-                <span>{item.developer || '—'}</span>
+                {item.developer ? <span className="property__dev">{item.developer}</span> : null}
               </div>
               <div className="property__bottom">
                 <span>{formatSqft(item.sqft)}</span>

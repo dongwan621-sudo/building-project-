@@ -191,9 +191,25 @@
   top: 0;
   z-index: 5;
   margin: 0 -4px 14px;
-  padding: 10px 4px 12px;
-  background: linear-gradient(180deg, rgba(247, 243, 237, 0.96) 70%, rgba(247, 243, 237, 0));
-  backdrop-filter: blur(10px);
+  padding: 10px 4px 14px;
+  background: rgba(247, 243, 237, 0.97);
+  box-shadow: 0 10px 18px rgba(247, 243, 237, 0.92);
+  backdrop-filter: blur(12px);
+}
+
+.chips-wrap {
+  position: relative;
+}
+
+.chips-wrap::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 4px;
+  width: 36px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, rgba(247, 243, 237, 0.98));
 }
 
 .chips {
@@ -201,6 +217,7 @@
   gap: 8px;
   overflow-x: auto;
   padding-bottom: 4px;
+  padding-right: 28px;
   scrollbar-width: none;
 }
 
@@ -329,6 +346,12 @@
   color: var(--ink-soft);
   font-size: 0.86rem;
   line-height: 1.45;
+}
+
+.property__dev::before {
+  content: '·';
+  margin-right: 12px;
+  opacity: 0.45;
 }
 
 .property__note {
