@@ -20,7 +20,10 @@ const NAV = [
 export function Layout() {
   const { pathname } = useLocation()
   const { project } = useProject()
-  const hideNav = pathname === '/' || pathname.startsWith('/renders')
+  const hideNav =
+    pathname === '/' ||
+    pathname.startsWith('/renders') ||
+    pathname.startsWith('/materials')
 
   return (
     <div className={`app-shell ${hideNav ? 'no-nav' : ''}`}>

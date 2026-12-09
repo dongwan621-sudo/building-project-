@@ -1,15 +1,17 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, Download, Sparkles } from 'lucide-react'
+import { ArrowLeft, ClipboardList, Download, Sparkles } from 'lucide-react'
 import { StepRail } from '../components/StepRail'
 import { EXAMPLE_RENDERS } from '../data/exampleRenders'
 import { useProject } from '../context/ProjectContext'
+import { downloadImage } from '../lib/download'
 import { opLabel } from '../lib/xianggong'
 import type { RenderResult } from '../types'
 
 export function RendersPage() {
   const navigate = useNavigate()
   const { project, setStep, setActiveRender, addRender } = useProject()
+  const [downloading, setDownloading] = useState(false)
 
   useEffect(() => {
     setStep('renders')
@@ -40,6 +42,20 @@ export function RendersPage() {
     samples.forEach((r) => addRender(r))
   }
 
+  async function handleDownload(render: RenderResult) {
+    if (!render.imageUrl || downloading) return
+    setDownloading(true)
+    try {
+      const safe = `${render.roomName}-${render.preview.styleLabel ?? '效果图'}`.replace(
+        /[^\w\u4e00-\u9fa5-]+/g,
+        '_',
+      )
+      await downloadImage(render.imageUrl, `宅境-${safe}.jpg`)
+    } finally {
+      setDownloading(false)
+    }
+  }
+
   return (
     <main className="page">
       <StepRail step="renders" />
@@ -51,7 +67,7 @@ export function RendersPage() {
       </p>
       <h1 className="h2">我家空间效果图</h1>
       <p className="lead" style={{ marginBottom: 14 }}>
-        参考图放到自家户型后的成图与 AI 修改版本（深度出图 / 光影重绘 / 精准重绘）。
+        下载最终效果图，或进入选料区生成独立用料表与商家报价。
       </p>
 
       {project.renders.length === 0 ? (
@@ -87,7 +103,14 @@ export function RendersPage() {
         </section>
       ) : (
         <>
-          {active && <RenderHero render={active} />}
+          {active && (
+            <RenderHero
+              render={active}
+              downloading={downloading}
+              onDownload={() => void handleDownload(active)}
+              onMaterials={() => navigate(`/materials/${active.id}`)}
+            />
+          )}
           <div className="render-grid">
             {project.renders.map((r) => (
               <button
@@ -156,7 +179,15 @@ export function RendersPage() {
         .hero-compare figcaption {
           margin-top: 4px; font-size: .72rem; color: var(--ink-soft); text-align: center;
         }
-        .render-actions { padding: 12px 14px; display: flex; gap: 8px; }
+        .render-actions {
+          padding: 12px 14px;
+          display: grid;
+          gap: 8px;
+        }
+        .render-actions-row {
+          display: flex;
+          gap: 8px;
+        }
         .render-grid {
           display: grid;
           grid-template-columns: repeat(3, 1fr);
@@ -227,11 +258,22 @@ function RenderSwatch({ render }: { render: RenderResult }) {
   )
 }
 
-function RenderHero({ render }: { render: RenderResult }) {
+function RenderHero({
+  render,
+  downloading,
+  onDownload,
+  onMaterials,
+}: {
+  render: RenderResult
+  downloading: boolean
+  onDownload: () => void
+  onMaterials: () => void
+}) {
+  const ready = render.status === 'ready' && !!render.imageUrl
   return (
     <section className="panel render-hero">
       <div className="render-visual">
-        {render.imageUrl && render.status === 'ready' ? (
+        {ready ? (
           <img src={render.imageUrl} alt={render.title} />
         ) : (
           <div
@@ -244,11 +286,11 @@ function RenderHero({ render }: { render: RenderResult }) {
         <div className="render-caption">
           <h3>{render.title}</h3>
           <p className="render-meta">
-            {render.status === 'ready'
+            {ready
               ? `${opLabel(render.pipeline ?? 'depth_render')} · ${render.preview.mood} · ${render.preview.styleLabel ?? render.prompt}`
               : '生成中…'}
           </p>
-          {render.preview.furnishings.length > 0 && render.status === 'ready' && (
+          {render.preview.furnishings.length > 0 && ready && (
             <div className="furnish">
               {render.preview.furnishings.map((f) => (
                 <span key={f}>{f}</span>
@@ -257,7 +299,7 @@ function RenderHero({ render }: { render: RenderResult }) {
           )}
         </div>
       </div>
-      {render.referenceUrl && render.imageUrl && render.status === 'ready' && (
+      {render.referenceUrl && render.imageUrl && ready && (
         <div className="hero-compare">
           <figure>
             <img src={render.referenceUrl} alt="参考/修改前" />
@@ -270,11 +312,26 @@ function RenderHero({ render }: { render: RenderResult }) {
         </div>
       )}
       <div className="render-actions">
-        <button className="btn btn-ghost grow" disabled>
-          <Download size={16} /> 导出（演示）
-        </button>
-        <button className="btn btn-primary grow" onClick={() => window.print()}>
-          分享预览
+        <div className="render-actions-row">
+          <button
+            className="btn btn-primary grow"
+            disabled={!ready || downloading}
+            onClick={onDownload}
+          >
+            <Download size={16} />
+            {downloading ? '下载中…' : '下载效果图'}
+          </button>
+          <button className="btn btn-ghost grow" onClick={() => window.print()}>
+            分享预览
+          </button>
+        </div>
+        <button
+          className="btn btn-accent btn-block"
+          disabled={!ready}
+          onClick={onMaterials}
+        >
+          <ClipboardList size={16} />
+          进入选料区 · 生成用料表
         </button>
       </div>
     </section>

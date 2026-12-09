@@ -3,6 +3,8 @@ import { Layout } from './components/Layout'
 import { ProjectProvider } from './context/ProjectContext'
 import { FloorPlanPage } from './pages/FloorPlanPage'
 import { Home } from './pages/Home'
+import { MaterialsPage } from './pages/MaterialsPage'
+import { MerchantPage } from './pages/MerchantPage'
 import { RendersPage } from './pages/RendersPage'
 import { Scan } from './pages/Scan'
 import { SpacePage } from './pages/SpacePage'
@@ -20,6 +22,11 @@ export default function App() {
             <Route path="space" element={<SpacePage />} />
             <Route path="studio" element={<StudioPage />} />
             <Route path="renders" element={<RendersPage />} />
+            <Route path="materials/:renderId" element={<MaterialsPage />} />
+            <Route
+              path="materials/:renderId/merchant/:merchantId"
+              element={<MerchantPage />}
+            />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

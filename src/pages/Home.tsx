@@ -64,6 +64,10 @@ export function Home() {
             <strong>4. AI 沟通修改</strong>
             <span>光线、沙发、材质不对？对话触发光影重绘 / 精准重绘</span>
           </li>
+          <li>
+            <strong>5. 下载与选料</strong>
+            <span>下载效果图，按最终效果生成用料表并查看商家报价</span>
+          </li>
         </ol>
       </section>
 

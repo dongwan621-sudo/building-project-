@@ -436,13 +436,22 @@ export function StudioPage() {
           打开 AI 修改对话框
         </button>
         {latestReady && (
-          <button
-            className="btn btn-ghost btn-block"
-            style={{ marginTop: 8 }}
-            onClick={() => navigate('/renders')}
-          >
-            查看效果图库与版本
-          </button>
+          <>
+            <button
+              className="btn btn-ghost btn-block"
+              style={{ marginTop: 8 }}
+              onClick={() => navigate('/renders')}
+            >
+              下载效果图 / 进入选料区
+            </button>
+            <button
+              className="btn btn-ghost btn-block"
+              style={{ marginTop: 8 }}
+              onClick={() => navigate(`/materials/${latestReady.id}`)}
+            >
+              按当前效果生成用料表
+            </button>
+          </>
         )}
       </section>
 
