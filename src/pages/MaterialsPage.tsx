@@ -1,6 +1,6 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, ChevronRight, Store } from 'lucide-react'
+import { ArrowLeft, Check, ChevronRight, Phone, Store } from 'lucide-react'
 import { FlowContinuity } from '../components/FlowContinuity'
 import { StepRail } from '../components/StepRail'
 import { CATEGORY_LABEL, getMerchant } from '../data/merchants'
@@ -26,6 +26,16 @@ export function MaterialsPage() {
 
   const room = project.floorPlan?.rooms.find((r) => r.id === render?.roomId)
 
+  const [selected, setSelected] = useState<string[]>([])
+
+  useEffect(() => {
+    if (!list) {
+      setSelected([])
+      return
+    }
+    setSelected(list.lines.map((l) => l.id))
+  }, [list])
+
   if (!render || !list) {
     return (
       <main className="page">
@@ -42,9 +52,25 @@ export function MaterialsPage() {
     )
   }
 
-  const merchants = [
-    ...new Set(list.lines.map((l) => l.sku.merchantId)),
+  const selectedLines = list.lines.filter((l) => selected.includes(l.id))
+  const selectedTotal = selectedLines.reduce((s, l) => s + l.amount, 0)
+  const selectedMerchants = [
+    ...new Set(selectedLines.map((l) => l.sku.merchantId)),
   ]
+
+  function toggle(id: string) {
+    setSelected((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
+    )
+  }
+
+  function selectAll() {
+    setSelected(list!.lines.map((l) => l.id))
+  }
+
+  function clearAll() {
+    setSelected([])
+  }
 
   return (
     <main className="page materials-page">
@@ -55,9 +81,9 @@ export function MaterialsPage() {
       <p className="brand muted" style={{ marginBottom: 6 }}>
         {t('materials.brand')}
       </p>
-      <h1 className="h2">{t('materials.title')}</h1>
+      <h1 className="h2">满意效果后 · 点选产品用料</h1>
       <p className="lead">
-        {t('materials.lead')}
+        根据扫描三维空间与最终效果自动匹配相关产品。勾选需要的用料，再连接对应商家看报价与介绍。
         {room
           ? ` · ${room.name} ${room.areaSqm.toFixed(1)}㎡ / ${project.floorPlan?.ceilingHeightM ?? 2.8}m`
           : ''}
@@ -66,7 +92,7 @@ export function MaterialsPage() {
       {render.imageUrl && (
         <FlowContinuity
           partLabel={t('materials.continuityPart')}
-          title={t('materials.continuityTitle')}
+          title="用料依据：你喜欢的最终效果"
           baselineLabel={t('materials.continuityBaseline')}
           baselineImage={render.imageUrl}
           nextHint={t('materials.autoNote')}
@@ -75,32 +101,55 @@ export function MaterialsPage() {
 
       <section className="panel summary">
         <div className="row space-between">
-          <strong>{t('materials.total')}</strong>
-          <span className="total">{formatMoney(list.totalAmount, locale)}</span>
+          <strong>已选合计</strong>
+          <span className="total">{formatMoney(selectedTotal, locale)}</span>
         </div>
         <p className="muted" style={{ margin: '6px 0 0' }}>
-          {list.lines.length} {t('materials.items')} · {merchants.length}{' '}
-          {t('materials.merchants')}
+          已选 {selectedLines.length}/{list.lines.length} {t('materials.items')} ·{' '}
+          {selectedMerchants.length} {t('materials.merchants')}
         </p>
         <p className="muted" style={{ margin: '4px 0 0', fontSize: '.8rem' }}>
           {t('materials.autoNote')} · {list.roomName} · {list.styleLabel}
         </p>
+        <div className="select-actions">
+          <button type="button" className="linkish" onClick={selectAll}>
+            全选
+          </button>
+          <button type="button" className="linkish" onClick={clearAll}>
+            清空
+          </button>
+        </div>
       </section>
 
       <section className="stack" style={{ marginTop: 12 }}>
+        <p className="section-label">相关产品 / 用料（可多选）</p>
         {list.lines.map((line) => {
           const merchant = getMerchant(line.sku.merchantId)
+          const on = selected.includes(line.id)
           return (
-            <Link
-              key={line.id}
-              className="panel mat-row"
-              to={`/materials/${render.id}/merchant/${line.sku.merchantId}?sku=${line.sku.id}`}
-            >
+            <div key={line.id} className={`panel mat-row ${on ? 'on' : ''}`}>
+              <button
+                type="button"
+                className={`check ${on ? 'on' : ''}`}
+                aria-pressed={on}
+                aria-label={on ? '取消选择' : '选择用料'}
+                onClick={() => toggle(line.id)}
+              >
+                {on && <Check size={14} />}
+              </button>
               <span
                 className="mat-swatch"
                 style={{ background: line.sku.coverColor }}
               />
-              <div className="grow">
+              <button
+                type="button"
+                className="mat-main grow"
+                onClick={() =>
+                  navigate(
+                    `/materials/${render.id}/merchant/${line.sku.merchantId}?sku=${line.sku.id}`,
+                  )
+                }
+              >
                 <div className="row space-between" style={{ gap: 8 }}>
                   <strong>{line.sku.name}</strong>
                   <span>{formatMoney(line.amount, locale)}</span>
@@ -110,36 +159,66 @@ export function MaterialsPage() {
                   {line.sku.unit} · {line.sku.spec}
                 </p>
                 <p className="merchant-line">
-                  <Store size={12} /> {merchant?.name ?? '—'}
+                  <Store size={12} /> {merchant?.name ?? '—'} · 点进对接商家
                 </p>
                 <p className="muted" style={{ margin: '4px 0 0', fontSize: '.72rem' }}>
                   {line.note}
                 </p>
-              </div>
+              </button>
               <ChevronRight size={18} className="chev" />
-            </Link>
+            </div>
           )
         })}
       </section>
 
       <section className="panel" style={{ marginTop: 14, padding: 14 }}>
-        <strong>{t('materials.related')}</strong>
-        <div className="merchant-chips">
-          {merchants.map((id) => {
-            const m = getMerchant(id)
-            if (!m) return null
-            return (
-              <Link
-                key={id}
-                className="m-chip"
-                to={`/materials/${render.id}/merchant/${id}`}
-              >
-                {m.name}
-              </Link>
-            )
-          })}
-        </div>
+        <strong>{t('materials.related')}（已选用料）</strong>
+        {selectedMerchants.length === 0 ? (
+          <p className="muted" style={{ margin: '10px 0 0' }}>
+            请先勾选需要的产品用料，再连接商家。
+          </p>
+        ) : (
+          <div className="merchant-chips">
+            {selectedMerchants.map((id) => {
+              const m = getMerchant(id)
+              if (!m) return null
+              const count = selectedLines.filter((l) => l.sku.merchantId === id).length
+              return (
+                <Link
+                  key={id}
+                  className="m-chip"
+                  to={`/materials/${render.id}/merchant/${id}`}
+                >
+                  <Store size={14} />
+                  {m.name}
+                  <em>{count} 项</em>
+                </Link>
+              )
+            })}
+          </div>
+        )}
       </section>
+
+      <div className="stack sticky-cta">
+        <button
+          className="btn btn-accent btn-block"
+          disabled={selectedMerchants.length === 0}
+          onClick={() => {
+            if (selectedMerchants[0]) {
+              navigate(`/materials/${render.id}/merchant/${selectedMerchants[0]}`)
+            }
+          }}
+        >
+          <Phone size={16} />
+          连接商家看报价（{selectedMerchants.length} 家）
+        </button>
+        <button
+          className="btn btn-ghost btn-block"
+          onClick={() => navigate('/renders')}
+        >
+          返回效果图 · 也可先下载
+        </button>
+      </div>
 
       <style>{`
         .back-link {
@@ -152,32 +231,77 @@ export function MaterialsPage() {
           font-size: 1.25rem;
           color: var(--accent);
         }
+        .select-actions {
+          display: flex; gap: 14px; margin-top: 10px;
+        }
+        .linkish {
+          color: var(--accent);
+          font-size: .85rem;
+          font-weight: 600;
+        }
+        .section-label {
+          margin: 0 0 2px;
+          font-size: .85rem;
+          font-weight: 600;
+          color: var(--ink-soft);
+        }
         .mat-row {
           display: flex;
           align-items: center;
-          gap: 12px;
+          gap: 10px;
           padding: 12px;
           text-align: left;
+        }
+        .mat-row.on {
+          border-color: var(--accent);
+          background: color-mix(in srgb, var(--accent-soft) 55%, white);
+        }
+        .check {
+          width: 26px; height: 26px; border-radius: 8px;
+          border: 1.5px solid var(--line-strong);
+          display: grid; place-items: center;
+          flex-shrink: 0;
+          background: rgba(255,255,255,.7);
+          color: #fff;
+        }
+        .check.on {
+          background: var(--accent);
+          border-color: var(--accent);
         }
         .mat-swatch {
           width: 48px; height: 48px; border-radius: 10px; flex-shrink: 0;
           border: 1px solid var(--line);
         }
+        .mat-main {
+          text-align: left;
+          padding: 0;
+        }
         .merchant-line {
           margin: 6px 0 0;
           display: inline-flex; align-items: center; gap: 4px;
-          font-size: .75rem; color: var(--accent);
+          font-size: .75rem; color: var(--accent); font-weight: 600;
         }
         .chev { color: var(--stone); flex-shrink: 0; }
         .merchant-chips {
           display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px;
         }
         .m-chip {
-          padding: 8px 12px;
+          display: inline-flex; align-items: center; gap: 6px;
+          padding: 10px 12px;
           border-radius: 999px;
           border: 1px solid var(--line-strong);
-          background: rgba(255,255,255,.5);
-          font-size: .82rem;
+          background: rgba(255,255,255,.55);
+          font-size: .85rem;
+          font-weight: 600;
+        }
+        .m-chip em {
+          font-style: normal;
+          color: var(--accent);
+          font-size: .75rem;
+        }
+        .sticky-cta {
+          margin-top: 16px;
+          padding-bottom: 8px;
         }
       `}</style>
     </main>

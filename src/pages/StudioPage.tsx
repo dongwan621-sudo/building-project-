@@ -549,13 +549,13 @@ export function StudioPage() {
                   navigate('/renders')
                 }}
               >
-                {t('studio.toPart3Download')}
+                满意了 · 下载效果
               </button>
               <button
                 className="btn btn-primary grow"
                 onClick={() => navigate(`/materials/${latestReady.id}`)}
               >
-                {t('studio.toPart3Materials')}
+                选产品用料 · 找商家
               </button>
             </div>
             <button

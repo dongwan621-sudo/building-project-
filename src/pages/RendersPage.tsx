@@ -68,9 +68,9 @@ export function RendersPage() {
       <p className="brand muted" style={{ marginBottom: 6 }}>
         {t('part3.brand')}
       </p>
-      <h1 className="h2">{t('part3.title')}</h1>
+      <h1 className="h2">满意最终效果？下载或选产品用料</h1>
       <p className="lead" style={{ marginBottom: 14 }}>
-        {t('part3.lead')}
+        承接扫描空间与生成效果：可下载成图；或点选相关产品用料，再连接商家看介绍与报价。
       </p>
       {active?.imageUrl && (
         <FlowContinuity
@@ -336,7 +336,7 @@ function RenderHero({
             onClick={onDownload}
           >
             <Download size={16} />
-            {downloading ? t('part3.downloading') : t('part3.download')}
+            {downloading ? t('part3.downloading') : '下载效果图'}
           </button>
           <button
             className="btn btn-accent"
@@ -344,11 +344,15 @@ function RenderHero({
             onClick={onMaterials}
           >
             <ClipboardList size={16} />
-            {t('part3.materials')}
+            选产品用料
           </button>
         </div>
-        <button className="btn btn-ghost btn-block" onClick={() => window.print()}>
-          {t('part3.share')}
+        <button
+          className="btn btn-ghost btn-block"
+          disabled={!ready}
+          onClick={onMaterials}
+        >
+          用料对接商家 · 查看报价与介绍
         </button>
       </div>
     </section>

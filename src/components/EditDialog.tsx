@@ -213,12 +213,12 @@ export function EditDialog({
               <div className="edit-finish-row">
                 {onDownload && (
                   <button type="button" className="btn btn-ghost grow" onClick={onDownload}>
-                    下载效果
+                    满意 · 下载
                   </button>
                 )}
                 {onMaterials && (
                   <button type="button" className="btn btn-primary grow" onClick={onMaterials}>
-                    点选用料
+                    选产品 · 找商家
                   </button>
                 )}
               </div>

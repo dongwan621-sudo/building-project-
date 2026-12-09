@@ -50,12 +50,15 @@ export function MerchantPage() {
 
       <header className="panel merchant-hero">
         <p className="brand muted" style={{ margin: 0 }}>
-          宅境 · 商家
+          宅境 · 对接商家
         </p>
         <h1 className="h2" style={{ marginTop: 6 }}>
           {merchant.name}
         </h1>
         <p className="lead">{merchant.tagline}</p>
+        <p className="muted" style={{ margin: '8px 0 0', fontSize: '.85rem' }}>
+          来自你喜欢的「{list.roomName} · {list.styleLabel}」效果用料，可直接询价。
+        </p>
         <div className="meta-row">
           <span>
             <MapPin size={14} /> {merchant.city}
