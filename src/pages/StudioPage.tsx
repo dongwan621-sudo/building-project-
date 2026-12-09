@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ImagePlus, Send, Sparkles, X } from 'lucide-react'
+import { ImagePlus, MessageSquare, Send, Sparkles, X } from 'lucide-react'
+import { EditDialog } from '../components/EditDialog'
 import { StepRail } from '../components/StepRail'
 import { useProject } from '../context/ProjectContext'
 import {
@@ -11,7 +12,7 @@ import {
   simulateDepthPipeline,
   simulateRevise,
 } from '../lib/mockAi'
-import { REVISE_CHIPS, detectReviseOp, opLabel } from '../lib/xianggong'
+import { REVISE_CHIPS, detectReviseOp, opLabel, type PipelineOp } from '../lib/xianggong'
 import type { StyleReference } from '../types'
 
 export function StudioPage() {
@@ -31,6 +32,7 @@ export function StudioPage() {
   const [busy, setBusy] = useState(false)
   const [renderProgress, setRenderProgress] = useState(0)
   const [pipelineLabel, setPipelineLabel] = useState('')
+  const [dialogOpen, setDialogOpen] = useState(false)
   const chatEnd = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -72,9 +74,10 @@ export function StudioPage() {
       addMessage({
         id: `m-${Date.now() + 1}`,
         role: 'assistant',
-        content: `已收到。选中「${selected.name}」后点「深度出图 · 放到我家」，会按你扫好的三维结构生成效果，并给出参考对比。`,
+        content: `已收到你喜欢的图。可在对话框里点「深度出图 · 放到我家」，或直接说想怎么改。`,
         createdAt: Date.now(),
       })
+      setDialogOpen(true)
     }, 400)
   }
 
@@ -187,10 +190,11 @@ export function StudioPage() {
       addMessage({
         id: `m-${Date.now()}`,
         role: 'assistant',
-        content: `「深度出图」完成：参考图已迁移到你家「${selected.name}」。若有不合适，直接说，或点下方快捷修改（光影重绘 / 精准重绘）。`,
+        content: `「深度出图」完成：参考图已迁移到你家「${selected.name}」。打开对话框继续用喜欢的图或文字修改。`,
         createdAt: Date.now(),
         attachments: result.imageUrl ? [result.imageUrl] : undefined,
       })
+      setDialogOpen(true)
     } finally {
       setBusy(false)
       setRenderProgress(0)
@@ -198,10 +202,7 @@ export function StudioPage() {
     }
   }
 
-  async function runRevise(
-    prompt: string,
-    op: NonNullable<ReturnType<typeof detectReviseOp>>,
-  ) {
+  async function runRevise(prompt: string, op: PipelineOp) {
     if (busy || !latestReady) return
     setBusy(true)
     setRenderProgress(0)
@@ -252,10 +253,11 @@ export function StudioPage() {
       addMessage({
         id: `m-${Date.now()}`,
         role: 'assistant',
-        content: `「${opLabel(op)}」已完成。可继续对比修改，或打开效果图库查看前后版本。`,
+        content: `「${opLabel(op)}」已完成。可在对话框里继续改，或查看效果图库版本。`,
         createdAt: Date.now(),
         attachments: result.imageUrl ? [result.imageUrl] : undefined,
       })
+      setDialogOpen(true)
     } finally {
       setBusy(false)
       setRenderProgress(0)
@@ -425,6 +427,14 @@ export function StudioPage() {
           <Sparkles size={18} />
           深度出图 · 放到我家{selected.name}
         </button>
+        <button
+          className="btn btn-primary btn-block"
+          style={{ marginTop: 8 }}
+          onClick={() => setDialogOpen(true)}
+        >
+          <MessageSquare size={18} />
+          打开 AI 修改对话框
+        </button>
         {latestReady && (
           <button
             className="btn btn-ghost btn-block"
@@ -435,6 +445,39 @@ export function StudioPage() {
           </button>
         )}
       </section>
+
+      <EditDialog
+        open={dialogOpen}
+        onClose={() => setDialogOpen(false)}
+        roomName={selected.name}
+        latestReady={latestReady ?? null}
+        activeRef={activeRef ?? null}
+        messages={project.messages}
+        busy={busy}
+        progress={renderProgress}
+        pipelineLabel={pipelineLabel}
+        onUpload={(files) => void onUpload(files)}
+        onSend={(t) => {
+          addMessage({
+            id: `m-${Date.now()}`,
+            role: 'user',
+            content: t,
+            createdAt: Date.now(),
+          })
+          const op = detectReviseOp(t)
+          setTimeout(() => addMessage(assistantReply(t)), 350)
+          if (op === 'depth_render' || (!latestReady && op)) {
+            void runDepth(t)
+            return
+          }
+          if (op && latestReady) {
+            void runRevise(t, op)
+            return
+          }
+        }}
+        onRevise={(label, op) => void runRevise(label, op)}
+        onDepth={() => void runDepth()}
+      />
 
       <style>{`
         .studio-page { padding-bottom: 8px; }
