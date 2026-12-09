@@ -72,6 +72,12 @@ export interface ChatMessage {
   attachments?: string[]
 }
 
+export type RenderPipeline =
+  | 'depth_render'
+  | 'lighting_redraw'
+  | 'precise_redraw'
+  | 'texture_enhance'
+
 export interface RenderResult {
   id: string
   title: string
@@ -81,6 +87,10 @@ export interface RenderResult {
   styleIds: string[]
   /** 示例/生成得到的空间效果图地址 */
   imageUrl?: string
+  /** 用户上传的喜欢的效果参考图 */
+  referenceUrl?: string
+  pipeline?: RenderPipeline
+  parentId?: string
   preview: RenderPreview
   status: 'queued' | 'generating' | 'ready' | 'failed'
   createdAt: number

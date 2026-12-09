@@ -1,5 +1,6 @@
 import { DEMO_FLOOR_PLAN, STYLE_PRESETS } from '../data/demoFloorPlan'
-import { pickExampleRender } from '../data/exampleRenders'
+import { EXAMPLE_RENDERS, pickExampleRender } from '../data/exampleRenders'
+import { DEPTH_PIPELINE, detectReviseOp, opLabel, type PipelineOp } from './xianggong'
 import type {
   ChatMessage,
   FloorPlan,
@@ -66,9 +67,11 @@ export function buildRenderPreview(
     styleTags: refs.flatMap((r) => r.tags),
   })
   const mood =
-    /暗|轻奢|黑/.test(prompt)
-      ? '暖暗氛围光'
-      : /明亮|清透|白/.test(prompt)
+    /暗|轻奢|黑|暖/.test(prompt)
+      ? /暖/.test(prompt)
+        ? '暖侧窗光'
+        : '暖暗氛围光'
+      : /明亮|清透|白|通透/.test(prompt)
         ? '漫射自然光'
         : '柔和侧窗光'
   return {
@@ -79,11 +82,60 @@ export function buildRenderPreview(
   }
 }
 
-export async function* simulateRender(): AsyncGenerator<number> {
-  for (const p of [12, 28, 45, 63, 78, 91, 100]) {
-    await delay(420 + Math.random() * 280)
-    yield p
+/** 深度出图进度：带阶段文案 */
+export async function* simulateDepthPipeline(): AsyncGenerator<{
+  progress: number
+  label: string
+}> {
+  for (const step of DEPTH_PIPELINE) {
+    await delay(480 + Math.random() * 260)
+    yield { progress: step.at, label: step.label }
   }
+}
+
+export async function* simulateRevise(op: PipelineOp): AsyncGenerator<{
+  progress: number
+  label: string
+}> {
+  const stages =
+    op === 'lighting_redraw'
+      ? [
+          { progress: 25, label: '分析当前光影' },
+          { progress: 55, label: '光影重绘中' },
+          { progress: 85, label: '统一色温' },
+          { progress: 100, label: '重绘完成' },
+        ]
+      : op === 'texture_enhance'
+        ? [
+            { progress: 30, label: '细节增强' },
+            { progress: 70, label: '质感增强' },
+            { progress: 100, label: '增强完成' },
+          ]
+        : [
+            { progress: 20, label: '定位修改区域' },
+            { progress: 50, label: '精准重绘' },
+            { progress: 80, label: '融合边缘' },
+            { progress: 100, label: '重绘完成' },
+          ]
+  for (const s of stages) {
+    await delay(380 + Math.random() * 220)
+    yield s
+  }
+}
+
+function nextVariantImage(
+  roomType: string,
+  prompt: string,
+  tags: string[],
+  previousUrl?: string,
+): string {
+  const primary = pickExampleRender({ roomType, prompt, styleTags: tags }).src
+  if (!previousUrl || previousUrl !== primary) return primary
+  const pool = Object.values(EXAMPLE_RENDERS)
+    .filter((e) => e.roomType === roomType || e.roomType === 'living')
+    .map((e) => e.src)
+  const alt = pool.find((src) => src !== previousUrl)
+  return alt ?? primary
 }
 
 export async function createRender(params: {
@@ -92,13 +144,19 @@ export async function createRender(params: {
   roomType: string
   prompt: string
   styleRefs: StyleReference[]
+  pipeline?: PipelineOp
+  parentId?: string
+  previousImageUrl?: string
 }): Promise<RenderResult> {
-  await delay(600)
-  const example = pickExampleRender({
-    roomType: params.roomType,
-    prompt: params.prompt,
-    styleTags: params.styleRefs.flatMap((r) => r.tags),
-  })
+  await delay(400)
+  const tags = params.styleRefs.flatMap((r) => r.tags)
+  const imageUrl = nextVariantImage(
+    params.roomType,
+    params.prompt,
+    tags,
+    params.previousImageUrl,
+  )
+  const pipeline = params.pipeline ?? 'depth_render'
   return {
     id: `rd-${Date.now()}`,
     title: `${params.roomName}效果图`,
@@ -106,31 +164,36 @@ export async function createRender(params: {
     roomName: params.roomName,
     prompt: params.prompt,
     styleIds: params.styleRefs.map((s) => s.id),
-    imageUrl: example.src,
+    imageUrl,
+    referenceUrl: params.styleRefs[0]?.dataUrl,
+    pipeline,
+    parentId: params.parentId,
     preview: buildRenderPreview(params.roomType, params.styleRefs, params.prompt),
     status: 'ready',
     createdAt: Date.now(),
   }
 }
 
-const ASSISTANT_REPLIES: Array<(ctx: string) => string> = [
-  (ctx) =>
-    `已理解你的偏好。我会在当前三维空间上叠加「${ctx || '参考图'}」的材质与光影，保留户型尺寸不变。`,
-  () =>
-    '建议客厅主墙用微水泥或暖灰涂料，地面保持原木色，对比会更干净。要我按这个方向出一张效果图吗？',
-  () =>
-    '沙发区可以换成低矮布艺组合，让窗边采光更通透。你也可以再上传一张喜欢的客厅照片。',
-  (ctx) =>
-    `收到：「${ctx}」。我会调整软装色温与陈设密度，并生成对应空间效果图。`,
-]
-
 export function assistantReply(userText: string): ChatMessage {
-  const pick = ASSISTANT_REPLIES[Math.floor(Math.random() * ASSISTANT_REPLIES.length)]
-  const snippet = userText.slice(0, 24)
+  const op = detectReviseOp(userText)
+  let content: string
+  if (op === 'lighting_redraw') {
+    content = `收到。我会用「${opLabel(op)}」调整光影色温，户型墙体与开间尺寸保持不变。`
+  } else if (op === 'precise_redraw') {
+    content = `明白。会走「${opLabel(op)}」只改你提到的软装/材质，空间结构继续锁定。`
+  } else if (op === 'texture_enhance') {
+    content = `好的，启动「${opLabel(op)}」，提升材质细节与清晰度。`
+  } else if (op === 'depth_render') {
+    content =
+      '会把你喜欢的参考图，按我家三维空间做「深度出图」：先锁结构，再迁移风格。'
+  } else {
+    content =
+      '可以继续说哪里不合适，例如「光线再暖」「沙发换布艺」。我会按仙宫式工作流局部修改。'
+  }
   return {
     id: `m-${Date.now()}`,
     role: 'assistant',
-    content: pick(snippet),
+    content,
     createdAt: Date.now(),
   }
 }
@@ -140,7 +203,7 @@ export function welcomeMessage(): ChatMessage {
     id: 'm-welcome',
     role: 'assistant',
     content:
-      '你好，我是宅境空间助手。上传喜欢的空间效果图，或直接告诉我想要的风格，我会基于已生成的三维户型出效果图。',
+      '把网上收藏的好看效果图上传过来，我会按你扫好的客厅三维结构做「深度出图」。不满意再说，我用光影重绘 / 精准重绘改到合适。',
     createdAt: Date.now(),
   }
 }
@@ -153,3 +216,31 @@ export function fileToDataUrl(file: File): Promise<string> {
     reader.readAsDataURL(file)
   })
 }
+
+/** 网上看到的示例灵感图（演示收藏） */
+export const WEB_INSPIRATIONS = [
+  {
+    id: 'insp-wabi',
+    name: '网上收藏 · 侘寂客厅',
+    src: EXAMPLE_RENDERS.livingWabi.src,
+    tags: ['原木', '留白', '自然光'],
+  },
+  {
+    id: 'insp-nordic',
+    name: '网上收藏 · 北欧客厅',
+    src: EXAMPLE_RENDERS.livingNordic.src,
+    tags: ['浅色', '简洁', '织物'],
+  },
+  {
+    id: 'insp-kitchen',
+    name: '网上收藏 · 原木厨房',
+    src: EXAMPLE_RENDERS.kitchenWood.src,
+    tags: ['原木', '石材'],
+  },
+  {
+    id: 'insp-dining',
+    name: '网上收藏 · 暖光餐厅',
+    src: EXAMPLE_RENDERS.diningWarm.src,
+    tags: ['胡桃木', '暖光'],
+  },
+]

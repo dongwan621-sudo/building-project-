@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, Sparkles } from 'lucide-react'
+import { ArrowRight, ScanLine, Sparkles } from 'lucide-react'
 import { useProject } from '../context/ProjectContext'
 
 export function Home() {
@@ -10,10 +10,10 @@ export function Home() {
     <main className="page home-page">
       <header className="home-hero">
         <p className="brand home-brand">宅境</p>
-        <h1 className="h1">把真实户型，变成可改的空间效果</h1>
+        <h1 className="h1">网上好看的效果图，放到我家客厅什么样？</h1>
         <p className="lead">
-          手机扫房自动生成 CAD 尺寸平面图与三维空间，上传喜欢的效果图，用 AI
-          对话直接出图。
+          手机扫房自动生成平面图与三维空间；上传你收藏的效果图，按自家户型深度出图；不满意再跟
+          AI 改到合适。
         </p>
         <div className="home-cta stack">
           <button
@@ -23,7 +23,8 @@ export function Home() {
               navigate('/scan')
             }}
           >
-            开始扫房
+            <ScanLine size={18} />
+            回家扫房，开始体验
             <ArrowRight size={18} />
           </button>
           {project.scanComplete && (
@@ -31,7 +32,7 @@ export function Home() {
               className="btn btn-ghost btn-block"
               onClick={() => navigate('/studio')}
             >
-              继续上次方案
+              已有户型 · 上传喜欢的图出效果
             </button>
           )}
         </div>
@@ -40,28 +41,28 @@ export function Home() {
       <section className="home-flow panel">
         <div className="row space-between" style={{ marginBottom: 12 }}>
           <h2 className="h2" style={{ margin: 0 }}>
-            运营工作流
+            真实使用路径
           </h2>
           <span className="chip">
-            <Sparkles size={14} /> 一站式
+            <Sparkles size={14} /> 深度出图
           </span>
         </div>
         <ol className="flow-list">
           <li>
-            <strong>扫房建模</strong>
-            <span>环拍墙面与地面，重建户型尺寸</span>
+            <strong>1. 收藏喜欢的效果图</strong>
+            <span>网上看到好看的空间，先存下来当风格参考</span>
           </li>
           <li>
-            <strong>CAD 平面图</strong>
-            <span>自动标注毫米级开间进深</span>
+            <strong>2. 扫自家空间</strong>
+            <span>手机环拍 → CAD 尺寸平面图 → 三维空间结构</span>
           </li>
           <li>
-            <strong>三维空间</strong>
-            <span>可旋转查看真实空间比例</span>
+            <strong>3. 把参考图放到我家</strong>
+            <span>上传喜欢的图，按客厅三维结构自动深度出图</span>
           </li>
           <li>
-            <strong>AI 效果图</strong>
-            <span>上传参考图 + 对话，生成空间效果</span>
+            <strong>4. AI 沟通修改</strong>
+            <span>光线、沙发、材质不对？对话触发光影重绘 / 精准重绘</span>
           </li>
         </ol>
       </section>
@@ -76,9 +77,7 @@ export function Home() {
           padding-top: 36px;
           padding-bottom: 36px;
         }
-        .home-hero {
-          animation: rise-in .55s ease both;
-        }
+        .home-hero { animation: rise-in .55s ease both; }
         .home-brand {
           font-size: clamp(2.6rem, 12vw, 3.4rem);
           margin: 0 0 18px;

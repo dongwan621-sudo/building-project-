@@ -49,7 +49,7 @@ export function SpacePage() {
       <div className="stack" style={{ marginTop: 14 }}>
         <button className="btn btn-primary btn-block" onClick={() => navigate('/studio')}>
           <Wand2 size={18} />
-          上传风格 · AI 出效果图
+          上传喜欢的图 · 深度出图放到我家
         </button>
         <button className="btn btn-ghost btn-block" onClick={() => navigate('/floorplan')}>
           <MessageSquare size={18} />

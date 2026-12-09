@@ -4,6 +4,7 @@ import { ArrowLeft, Download, Sparkles } from 'lucide-react'
 import { StepRail } from '../components/StepRail'
 import { EXAMPLE_RENDERS } from '../data/exampleRenders'
 import { useProject } from '../context/ProjectContext'
+import { opLabel } from '../lib/xianggong'
 import type { RenderResult } from '../types'
 
 export function RendersPage() {
@@ -48,9 +49,9 @@ export function RendersPage() {
       <p className="brand muted" style={{ marginBottom: 6 }}>
         宅境 · 效果图库
       </p>
-      <h1 className="h2">三维空间效果图</h1>
+      <h1 className="h2">我家空间效果图</h1>
       <p className="lead" style={{ marginBottom: 14 }}>
-        基于扫描户型与 AI 对话生成的空间效果预览。
+        参考图放到自家户型后的成图与 AI 修改版本（深度出图 / 光影重绘 / 精准重绘）。
       </p>
 
       {project.renders.length === 0 ? (
@@ -141,6 +142,20 @@ export function RendersPage() {
           padding: 4px 8px; border-radius: 999px;
           background: rgba(255,255,255,.16); font-size: .72rem;
         }
+        .hero-compare {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 8px;
+          padding: 10px 12px 0;
+        }
+        .hero-compare figure { margin: 0; }
+        .hero-compare img {
+          width: 100%; height: 88px; object-fit: cover;
+          border-radius: 10px; display: block;
+        }
+        .hero-compare figcaption {
+          margin-top: 4px; font-size: .72rem; color: var(--ink-soft); text-align: center;
+        }
         .render-actions { padding: 12px 14px; display: flex; gap: 8px; }
         .render-grid {
           display: grid;
@@ -230,7 +245,7 @@ function RenderHero({ render }: { render: RenderResult }) {
           <h3>{render.title}</h3>
           <p className="render-meta">
             {render.status === 'ready'
-              ? `${render.preview.mood} · ${render.preview.styleLabel ?? render.prompt}`
+              ? `${opLabel(render.pipeline ?? 'depth_render')} · ${render.preview.mood} · ${render.preview.styleLabel ?? render.prompt}`
               : '生成中…'}
           </p>
           {render.preview.furnishings.length > 0 && render.status === 'ready' && (
@@ -242,6 +257,18 @@ function RenderHero({ render }: { render: RenderResult }) {
           )}
         </div>
       </div>
+      {render.referenceUrl && render.imageUrl && render.status === 'ready' && (
+        <div className="hero-compare">
+          <figure>
+            <img src={render.referenceUrl} alt="参考/修改前" />
+            <figcaption>{render.parentId ? '修改前' : '参考图'}</figcaption>
+          </figure>
+          <figure>
+            <img src={render.imageUrl} alt="我家效果" />
+            <figcaption>我家效果</figcaption>
+          </figure>
+        </div>
+      )}
       <div className="render-actions">
         <button className="btn btn-ghost grow" disabled>
           <Download size={16} /> 导出（演示）
