@@ -56,11 +56,8 @@ body {
   font-size: var(--fs-body);
   line-height: var(--lh-body);
   color: var(--ink);
-  background:
-    radial-gradient(1200px 600px at 10% -10%, rgba(47, 107, 90, 0.16), transparent 55%),
-    radial-gradient(900px 500px at 100% 0%, rgba(196, 120, 58, 0.14), transparent 50%),
-    linear-gradient(180deg, #e7e1d5 0%, #d9d3c6 48%, #cfc8b8 100%);
-  background-attachment: fixed;
+  /* 与 App 同色，避免桌面出现空白侧栏/预览页感 */
+  background: #ebe6dc;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   -webkit-tap-highlight-color: transparent;
@@ -69,9 +66,8 @@ body {
 }
 
 #root {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  width: 100%;
+  height: 100%;
 }
 
 body::before {
@@ -112,14 +108,13 @@ img {
 }
 
 .app-shell {
-  --phone-w: min(100vw, 430px);
   position: relative;
   z-index: 1;
   width: 100%;
-  max-width: var(--phone-w);
+  max-width: 100%;
   height: 100dvh;
   max-height: 100dvh;
-  margin: 0 auto;
+  margin: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -132,46 +127,6 @@ img {
 
 .app-shell.no-nav {
   padding-bottom: calc(18px + var(--safe-b));
-}
-
-@media (min-width: 520px) {
-  #root {
-    padding: 18px 12px;
-  }
-
-  .app-shell {
-    width: 390px;
-    max-width: 390px;
-    height: min(844px, calc(100dvh - 36px));
-    max-height: min(844px, calc(100dvh - 36px));
-    border-radius: 28px;
-    border: 1px solid rgba(26, 28, 25, 0.18);
-    box-shadow:
-      0 0 0 10px #1a1c19,
-      0 28px 60px rgba(26, 28, 25, 0.28);
-    overflow: hidden;
-  }
-
-  .bottom-nav {
-    width: 390px !important;
-    border-radius: 0 0 28px 28px;
-  }
-
-  .phone-only-hint {
-    display: block;
-  }
-}
-
-.phone-only-hint {
-  display: none;
-  position: fixed;
-  left: 50%;
-  bottom: 10px;
-  transform: translateX(-50%);
-  z-index: 2;
-  font-size: var(--fs-xs);
-  color: var(--stone);
-  pointer-events: none;
 }
 
 .page {

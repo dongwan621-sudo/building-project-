@@ -30,46 +30,43 @@ export function Layout() {
   ] as const
 
   return (
-    <>
-      <div id="phone-root" className={`app-shell ${hideNav ? 'no-nav' : ''}`}>
-        {languageChosen && pathname !== '/' && (
-          <div className="lang-bar">
-            <LanguagePicker mode="compact" />
-          </div>
-        )}
-        <Outlet />
-        {!hideNav && languageChosen && (
-          <nav className="bottom-nav" aria-label="main">
-            {NAV.map((item) => {
-              const Icon = item.icon
-              const needsScan =
-                item.step !== 'home' &&
-                item.step !== 'scan' &&
-                !project.scanComplete
-              return (
-                <NavLink
-                  key={item.to}
-                  to={needsScan ? '/scan' : item.to}
-                  className={({ isActive }) =>
-                    `nav-item ${isActive ? 'active' : ''}`
-                  }
-                  end={item.to === '/'}
-                >
-                  <Icon strokeWidth={1.8} />
-                  <span>{item.label}</span>
-                </NavLink>
-              )
-            })}
-          </nav>
-        )}
-        {pathname.startsWith('/studio') && (
-          <NavLink to="/renders" className="floating-gallery" aria-label={t('nav.gallery')}>
-            <Image size={18} />
-            <span>{project.renders.length}</span>
-          </NavLink>
-        )}
-      </div>
-      <p className="phone-only-hint">手机版预览 · Mobile only</p>
+    <div id="phone-root" className={`app-shell ${hideNav ? 'no-nav' : ''}`}>
+      {languageChosen && pathname !== '/' && (
+        <div className="lang-bar">
+          <LanguagePicker mode="compact" />
+        </div>
+      )}
+      <Outlet />
+      {!hideNav && languageChosen && (
+        <nav className="bottom-nav" aria-label="main">
+          {NAV.map((item) => {
+            const Icon = item.icon
+            const needsScan =
+              item.step !== 'home' &&
+              item.step !== 'scan' &&
+              !project.scanComplete
+            return (
+              <NavLink
+                key={item.to}
+                to={needsScan ? '/scan' : item.to}
+                className={({ isActive }) =>
+                  `nav-item ${isActive ? 'active' : ''}`
+                }
+                end={item.to === '/'}
+              >
+                <Icon strokeWidth={1.8} />
+                <span>{item.label}</span>
+              </NavLink>
+            )
+          })}
+        </nav>
+      )}
+      {pathname.startsWith('/studio') && (
+        <NavLink to="/renders" className="floating-gallery" aria-label={t('nav.gallery')}>
+          <Image size={18} />
+          <span>{project.renders.length}</span>
+        </NavLink>
+      )}
       <style>{`
         .lang-bar {
           position: sticky;
@@ -98,6 +95,6 @@ export function Layout() {
           font-weight: 600;
         }
       `}</style>
-    </>
+    </div>
   )
 }
