@@ -44,14 +44,14 @@ export function StepRail({
       <style>{`
         .step-wrap { margin-bottom: 12px; }
         .step-parts {
-          display: flex; gap: 6px; margin-bottom: 8px;
-          font-size: .68rem; color: var(--stone);
+          display: flex; gap: 6px; margin-bottom: 10px;
+          font-size: 0.75rem; color: var(--stone);
         }
         .step-parts span {
           flex: 1; text-align: center;
-          padding: 5px 4px; border-radius: 8px;
+          padding: 7px 5px; border-radius: 10px;
           background: rgba(26,28,25,.05);
-          line-height: 1.25;
+          line-height: 1.3;
         }
         .step-parts span.on {
           color: var(--accent);

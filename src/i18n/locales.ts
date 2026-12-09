@@ -13,9 +13,12 @@ export const LOCALES: LocaleOption[] = [
 
 export const DEFAULT_LOCALE: Locale = 'zh'
 export const STORAGE_KEY = 'zhaijing-locale'
+export const CHOSEN_KEY = 'zhaijing-locale-chosen'
 
 export function detectInitialLocale(): Locale {
   try {
+    // First-launch install screen: keep Chinese product brand/UI until user confirms.
+    if (localStorage.getItem(CHOSEN_KEY) !== '1') return DEFAULT_LOCALE
     const saved = localStorage.getItem(STORAGE_KEY) as Locale | null
     if (saved && LOCALES.some((l) => l.id === saved)) return saved
   } catch {
@@ -31,4 +34,12 @@ export function detectInitialLocale(): Locale {
   if (nav.startsWith('pt')) return 'pt'
   if (nav.startsWith('en')) return 'en'
   return DEFAULT_LOCALE
+}
+
+export function hasChosenLanguage(): boolean {
+  try {
+    return localStorage.getItem(CHOSEN_KEY) === '1'
+  } catch {
+    return false
+  }
 }

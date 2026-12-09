@@ -7,23 +7,20 @@ import { useLocale } from '../i18n/LocaleContext'
 export function Home() {
   const navigate = useNavigate()
   const { project, setStep } = useProject()
-  const { t, languageChosen } = useLocale()
+  const { t } = useLocale()
 
   return (
     <main className="page home-page">
-      {!languageChosen && <LanguagePicker mode="full" />}
-
       <header className="home-hero">
         <div className="home-top">
           <p className="brand home-brand">{t('brand')}</p>
-          {languageChosen && <LanguagePicker mode="compact" />}
+          <LanguagePicker mode="compact" />
         </div>
         <h1 className="h1">{t('home.headline')}</h1>
         <p className="lead">{t('home.lead')}</p>
         <div className="home-cta stack">
           <button
             className="btn btn-primary btn-block"
-            disabled={!languageChosen}
             onClick={() => {
               setStep('scan')
               navigate('/scan')
@@ -36,7 +33,6 @@ export function Home() {
           {project.scanComplete && (
             <button
               className="btn btn-ghost btn-block"
-              disabled={!languageChosen}
               onClick={() => navigate('/studio')}
             >
               {t('home.ctaStudio')}
@@ -46,7 +42,7 @@ export function Home() {
       </header>
 
       <section className="home-flow panel">
-        <div className="row space-between" style={{ marginBottom: 12 }}>
+        <div className="row space-between" style={{ marginBottom: 14 }}>
           <h2 className="h2" style={{ margin: 0 }}>
             {t('home.flowTitle')}
           </h2>
@@ -76,31 +72,29 @@ export function Home() {
             <span>{t('home.flow5d')}</span>
           </li>
         </ol>
-        <p className="muted" style={{ margin: '14px 0 0', fontSize: '.85rem' }}>
-          {t('home.partsNote')}
-        </p>
+        <p className="muted home-note">{t('home.partsNote')}</p>
       </section>
 
       <style>{`
         .home-page {
           display: flex;
           flex-direction: column;
-          gap: 22px;
-          min-height: 100dvh;
-          justify-content: center;
-          padding-top: 28px;
-          padding-bottom: 36px;
+          gap: 24px;
+          justify-content: flex-start;
+          padding-top: max(20px, env(safe-area-inset-top));
+          padding-bottom: 28px;
         }
         .home-top {
           display: flex;
           align-items: flex-start;
           justify-content: space-between;
-          gap: 10px;
-          margin-bottom: 8px;
+          gap: 12px;
+          margin-bottom: 10px;
         }
         .home-hero { animation: rise-in .55s ease both; }
         .home-brand {
-          font-size: clamp(2.6rem, 12vw, 3.4rem);
+          font-size: 2.75rem;
+          line-height: 1;
           margin: 0;
           background: linear-gradient(120deg, #1a1c19 20%, #2f6b5a 55%, #c4783a 100%);
           -webkit-background-clip: text;
@@ -109,22 +103,38 @@ export function Home() {
           animation: float-y 5s ease-in-out infinite;
         }
         .home-cta { margin-top: 22px; }
-        .home-flow { padding: 18px; animation: rise-in .7s ease .08s both; }
+        .home-flow {
+          padding: 18px 16px;
+          animation: rise-in .7s ease .08s both;
+        }
         .flow-list {
           list-style: none;
           margin: 0;
           padding: 0;
           display: grid;
-          gap: 14px;
+          gap: 16px;
         }
         .flow-list li {
           display: grid;
-          gap: 2px;
+          gap: 4px;
           padding-left: 14px;
           border-left: 3px solid var(--accent);
         }
-        .flow-list strong { font-size: 0.98rem; }
-        .flow-list span { color: var(--ink-soft); font-size: 0.88rem; line-height: 1.4; }
+        .flow-list strong {
+          font-size: 1rem;
+          line-height: 1.35;
+          font-weight: 600;
+        }
+        .flow-list span {
+          color: var(--ink-soft);
+          font-size: 0.9375rem;
+          line-height: 1.55;
+        }
+        .home-note {
+          margin: 16px 0 0;
+          font-size: 0.875rem;
+          line-height: 1.5;
+        }
       `}</style>
     </main>
   )

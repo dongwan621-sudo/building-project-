@@ -113,9 +113,9 @@ type Dict = Record<MessageKey, string>
 
 const zh: Dict = {
   brand: '宅境',
-  'lang.title': '选择语言 / Choose language',
-  'lang.subtitle': '请先选择界面语言，便于不同国家用户使用。可随时在页面顶部切换。',
-  'lang.continue': '确认语言，开始使用',
+  'lang.title': '选择你习惯的语言',
+  'lang.subtitle': '安装后首次打开，请先选择界面语言。中文、英文及其他国家语言都可，后续可随时切换。',
+  'lang.continue': '确认语言，进入宅境',
   'lang.change': '语言',
   'nav.home': '首页',
   'nav.scan': '扫房',
@@ -224,9 +224,9 @@ const zh: Dict = {
 
 const en: Dict = {
   brand: 'ZhaiJing',
-  'lang.title': 'Choose language / 选择语言',
-  'lang.subtitle': 'Pick your interface language first. You can change it anytime from the top of the page.',
-  'lang.continue': 'Confirm language & continue',
+  'lang.title': 'Choose your preferred language',
+  'lang.subtitle': 'On first launch after install, pick the language you prefer. Chinese, English and more are available — change anytime later.',
+  'lang.continue': 'Confirm & enter ZhaiJing',
   'lang.change': 'Language',
   'nav.home': 'Home',
   'nav.scan': 'Scan',

@@ -16,6 +16,7 @@ export function Layout() {
   const { project } = useProject()
   const { t, languageChosen } = useLocale()
   const hideNav =
+    !languageChosen ||
     pathname === '/' ||
     pathname.startsWith('/renders') ||
     pathname.startsWith('/materials')
@@ -37,7 +38,7 @@ export function Layout() {
           </div>
         )}
         <Outlet />
-        {!hideNav && (
+        {!hideNav && languageChosen && (
           <nav className="bottom-nav" aria-label="main">
             {NAV.map((item) => {
               const Icon = item.icon
