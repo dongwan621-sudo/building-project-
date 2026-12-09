@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Library, MessageSquare, Send } from 'lucide-react'
+import { MessageSquare } from 'lucide-react'
 import { AssetLibraryDialog } from '../components/AssetLibraryDialog'
 import { EditDialog } from '../components/EditDialog'
 import { FlowContinuity } from '../components/FlowContinuity'
 import { RenderConfigForm } from '../components/RenderConfigForm'
 import { StepRail } from '../components/StepRail'
 import type { LibraryAsset } from '../data/assetLibrary'
+import { EXAMPLE_RENDERS } from '../data/exampleRenders'
 import { FURNITURE_BY_SPACE, SPACE_TYPES } from '../data/renderForm'
 import { useProject } from '../context/ProjectContext'
 import { useLocale } from '../i18n/LocaleContext'
+import { downloadImage } from '../lib/download'
 import {
   WEB_INSPIRATIONS,
   assistantReply,
@@ -18,7 +20,13 @@ import {
   simulateDepthPipeline,
   simulateRevise,
 } from '../lib/mockAi'
-import { REVISE_CHIPS, detectReviseOp, opLabel, type PipelineOp } from '../lib/xianggong'
+import {
+  REVISE_CHIPS,
+  detectReviseOp,
+  opLabel,
+  shortStyleTitle,
+  type PipelineOp,
+} from '../lib/xianggong'
 import type { StyleReference } from '../types'
 
 export function StudioPage() {
@@ -36,7 +44,6 @@ export function StudioPage() {
     setActiveRender,
   } = useProject()
   const plan = project.floorPlan
-  const [input, setInput] = useState('')
   const [busy, setBusy] = useState(false)
   const [renderProgress, setRenderProgress] = useState(0)
   const [pipelineLabel, setPipelineLabel] = useState('')
@@ -248,29 +255,6 @@ export function StudioPage() {
     return extra ? `${extra}；${base}` : base
   }
 
-  async function sendChat() {
-    const text = input.trim()
-    if (!text || busy) return
-    setInput('')
-    addMessage({
-      id: `m-${Date.now()}`,
-      role: 'user',
-      content: text,
-      createdAt: Date.now(),
-    })
-
-    const op = detectReviseOp(text)
-    setTimeout(() => addMessage(assistantReply(text)), 350)
-
-    if (op === 'depth_render' || (!latestReady && op)) {
-      await runDepth(text)
-      return
-    }
-    if (op && latestReady) {
-      await runRevise(text, op)
-    }
-  }
-
   async function runDepth(prompt?: string) {
     if (busy) return
     if (!activeRef) {
@@ -459,89 +443,97 @@ export function StudioPage() {
             nextHint={t('studio.part2Next')}
           />
 
-          <section className="panel compare-panel">
-            <div className="row space-between" style={{ marginBottom: 8 }}>
-              <strong>{t('studio.finalEffect')}</strong>
-              <span className="chip">{opLabel(latestReady.pipeline ?? 'depth_render')}</span>
-            </div>
-            <div className="compare-grid">
-              <figure>
-                <img
-                  src={
-                    latestReady.referenceUrl ??
-                    activeRef?.dataUrl ??
-                    latestReady.imageUrl
-                  }
-                  alt={t('studio.refImage')}
-                />
-                <figcaption>
-                  {latestReady.parentId ? t('studio.prevFinal') : t('studio.refImage')}
-                </figcaption>
-              </figure>
-              <figure>
-                <img src={latestReady.imageUrl} alt={t('studio.finalEffect')} />
-                <figcaption>
-                  {t('studio.myHome')} · {latestReady.roomName}
-                </figcaption>
-              </figure>
-            </div>
-            <div className="stack" style={{ marginTop: 12 }}>
+          <section className="panel style-pick">
+            <div className="row space-between" style={{ marginBottom: 10 }}>
+              <strong>选择喜欢的风格</strong>
               <button
-                className="btn btn-primary btn-block"
+                type="button"
+                className="linkish"
                 disabled={busy}
                 onClick={() => setLibraryOpen(true)}
               >
-                <Library size={16} />
-                {t('studio.openLibrary')}
+                查看全部
               </button>
-              <button
-                className="btn btn-accent btn-block"
-                disabled={busy}
-                onClick={() => setDialogOpen(true)}
-              >
-                <MessageSquare size={16} />
-                {t('studio.openChat')}
-              </button>
+            </div>
+            <div className="style-cards">
+              {buildStyleCards(latestReady.imageUrl, readyHistory, activeRef?.dataUrl).map(
+                (card) => (
+                  <button
+                    key={card.id}
+                    type="button"
+                    className={`style-card ${card.src === latestReady.imageUrl ? 'on' : ''}`}
+                    disabled={busy}
+                    onClick={() => {
+                      if (card.src === latestReady.imageUrl) {
+                        setDialogOpen(true)
+                        return
+                      }
+                      const ref: StyleReference = {
+                        id: `st-${Date.now()}`,
+                        name: card.title,
+                        dataUrl: card.src,
+                        tags: [card.title],
+                        uploadedAt: Date.now(),
+                      }
+                      addStyleRef(ref)
+                      setSelectedStyleId(ref.id)
+                      void runDepthWithRef(
+                        ref,
+                        `不喜欢上一版，我想根据「${card.title}」效果微调`,
+                      )
+                    }}
+                  >
+                    <img src={card.src} alt={card.title} />
+                    <span>{card.title}</span>
+                  </button>
+                ),
+              )}
             </div>
           </section>
 
-          <section className="panel chat-panel">
-            <strong>{t('studio.quickRevise')}</strong>
-            <div className="revise-row" style={{ marginTop: 10 }}>
+          <section className="panel revise-panel">
+            <p className="revise-kicker">二 · 打开对话：根据当前效果微调</p>
+            <strong>快速修改（基于当前所选风格）</strong>
+            <div className="revise-grid">
               {REVISE_CHIPS.map((chip) => (
                 <button
                   key={chip.id}
+                  type="button"
                   className="revise-chip"
                   disabled={busy}
-                  onClick={() => void runRevise(chip.label, chip.op)}
+                  onClick={() => {
+                    if (chip.op === 'depth_render') {
+                      const ref: StyleReference = {
+                        id: `st-${Date.now()}`,
+                        name: chip.label,
+                        dataUrl: EXAMPLE_RENDERS.livingWabi.src,
+                        tags: ['侘寂', chip.label],
+                        uploadedAt: Date.now(),
+                      }
+                      addStyleRef(ref)
+                      setSelectedStyleId(ref.id)
+                      void runDepthWithRef(ref, chip.label)
+                      return
+                    }
+                    void runRevise(chip.label, chip.op)
+                  }}
                 >
                   {chip.label}
-                  <em>{chip.hint}</em>
                 </button>
               ))}
             </div>
-            <div className="chat-compose" style={{ marginTop: 10 }}>
-              <input
-                className="field"
-                placeholder={t('studio.chatPlaceholder')}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') void sendChat()
-                }}
-              />
+            <button
+              className="btn btn-accent btn-block"
+              style={{ marginTop: 12 }}
+              disabled={busy}
+              onClick={() => setDialogOpen(true)}
+            >
+              <MessageSquare size={16} />
+              打开对话：根据当前效果微调
+            </button>
+            <div className="part3-row">
               <button
-                className="btn btn-primary send-btn"
-                onClick={() => void sendChat()}
-                disabled={!input.trim() || busy}
-                aria-label="send"
-              >
-                <Send size={18} />
-              </button>
-            </div>
-            <div className="stack" style={{ marginTop: 10 }}>
-              <button
-                className="btn btn-primary btn-block"
+                className="btn btn-ghost grow"
                 onClick={() => {
                   setActiveIfNeeded()
                   navigate('/renders')
@@ -550,18 +542,19 @@ export function StudioPage() {
                 {t('studio.toPart3Download')}
               </button>
               <button
-                className="btn btn-accent btn-block"
+                className="btn btn-primary grow"
                 onClick={() => navigate(`/materials/${latestReady.id}`)}
               >
                 {t('studio.toPart3Materials')}
               </button>
-              <button
-                className="btn btn-ghost btn-block"
-                onClick={() => setShowPart1Form((v) => !v)}
-              >
-                {showPart1Form ? t('studio.collapseForm') : t('studio.reconfig')}
-              </button>
             </div>
+            <button
+              className="btn btn-ghost btn-block"
+              style={{ marginTop: 8 }}
+              onClick={() => setShowPart1Form((v) => !v)}
+            >
+              {showPart1Form ? t('studio.collapseForm') : t('studio.reconfig')}
+            </button>
             <div ref={chatEnd} />
           </section>
 
@@ -580,7 +573,7 @@ export function StudioPage() {
               onOpenLibrary={() => setLibraryOpen(true)}
               busy={busy}
               onGenerate={() => void runDepth()}
-              roomHint={`${room.name} · 层高 ${floorPlan.ceilingHeightM}m`}
+              roomHint={`${room.name} · ${floorPlan.ceilingHeightM}m`}
             />
           )}
         </>
@@ -610,6 +603,20 @@ export function StudioPage() {
         pipelineLabel={pipelineLabel}
         onUpload={(files) => void onUpload(files)}
         onOpenLibrary={() => setLibraryOpen(true)}
+        onSelectHistory={(id) => setActiveRender(id)}
+        onDownload={() => {
+          setActiveIfNeeded()
+          if (latestReady?.imageUrl) {
+            void downloadImage(
+              latestReady.imageUrl,
+              `zhaijing-${latestReady.roomName}.jpg`,
+            )
+          }
+          navigate('/renders')
+        }}
+        onMaterials={() => {
+          if (latestReady) navigate(`/materials/${latestReady.id}`)
+        }}
         onSend={(t) => {
           addMessage({
             id: `m-${Date.now()}`,
@@ -627,7 +634,22 @@ export function StudioPage() {
             void runRevise(t, op)
           }
         }}
-        onRevise={(label, op) => void runRevise(label, op)}
+        onRevise={(label, op) => {
+          if (op === 'depth_render') {
+            const ref: StyleReference = {
+              id: `st-${Date.now()}`,
+              name: label,
+              dataUrl: EXAMPLE_RENDERS.livingWabi.src,
+              tags: [label],
+              uploadedAt: Date.now(),
+            }
+            addStyleRef(ref)
+            setSelectedStyleId(ref.id)
+            void runDepthWithRef(ref, label)
+            return
+          }
+          void runRevise(label, op)
+        }}
         onDepth={() => void runDepth()}
       />
 
@@ -665,43 +687,66 @@ export function StudioPage() {
 
       <style>{`
         .studio-page { padding-bottom: 8px; }
-        .compare-panel { padding: 12px; margin-bottom: 12px; }
-        .compare-grid {
+        .style-pick { padding: 14px; margin-bottom: 12px; }
+        .linkish {
+          color: var(--accent);
+          font-size: .82rem;
+          font-weight: 600;
+        }
+        .style-cards {
           display: grid;
           grid-template-columns: 1fr 1fr;
-          gap: 8px;
+          gap: 10px;
         }
-        .compare-grid figure { margin: 0; }
-        .compare-grid img {
-          width: 100%; height: 120px; object-fit: cover;
-          border-radius: 10px; display: block;
-        }
-        .compare-grid figcaption {
-          margin-top: 6px; font-size: .75rem; color: var(--ink-soft); text-align: center;
-        }
-        .chat-panel { padding: 12px; }
-        .revise-row {
-          display: flex; flex-wrap: wrap; gap: 6px;
-          margin-bottom: 10px;
-        }
-        .revise-chip {
-          display: inline-flex; flex-direction: column; align-items: flex-start;
-          gap: 1px;
-          padding: 8px 10px;
-          border-radius: 12px;
-          border: 1px solid var(--line-strong);
+        .style-card {
+          padding: 0;
+          text-align: left;
+          border-radius: 16px;
+          overflow: hidden;
+          border: 1px solid var(--line);
           background: rgba(255,255,255,.55);
-          font-size: .78rem;
-          font-weight: 500;
         }
-        .revise-chip em {
-          font-style: normal;
-          font-size: .65rem;
+        .style-card.on {
+          outline: 2px solid var(--accent);
+        }
+        .style-card img {
+          width: 100%;
+          height: 118px;
+          object-fit: cover;
+          display: block;
+        }
+        .style-card span {
+          display: block;
+          padding: 8px 10px;
+          font-size: .86rem;
+          font-weight: 600;
+        }
+        .revise-panel { padding: 14px; margin-bottom: 12px; }
+        .revise-kicker {
+          margin: 0 0 8px;
+          font-size: .78rem;
           color: var(--accent);
           font-weight: 600;
         }
-        .chat-compose { display: flex; gap: 8px; }
-        .send-btn { width: 48px; padding: 0; flex-shrink: 0; }
+        .revise-grid {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+          margin-top: 10px;
+        }
+        .revise-chip {
+          padding: 9px 12px;
+          border-radius: 999px;
+          border: 1px solid var(--line-strong);
+          background: rgba(255,255,255,.7);
+          font-size: .8rem;
+          font-weight: 500;
+        }
+        .part3-row {
+          display: flex;
+          gap: 8px;
+          margin-top: 10px;
+        }
         .mini-meter {
           margin-top: 8px; height: 4px; border-radius: 999px;
           background: rgba(26,28,25,.1); overflow: hidden;
@@ -713,6 +758,32 @@ export function StudioPage() {
       `}</style>
     </main>
   )
+}
+
+function buildStyleCards(
+  currentUrl: string | undefined,
+  history: { id: string; imageUrl?: string; preview: { styleLabel?: string }; title: string }[],
+  refUrl?: string,
+) {
+  const cards: { id: string; src: string; title: string }[] = []
+  const push = (id: string, src: string, title: string) => {
+    if (!src || cards.some((c) => c.src === src)) return
+    cards.push({ id, src, title: shortStyleTitle(title) })
+  }
+
+  // 产品稿双卡：法式风 / 奶油·大厅
+  push('fr', EXAMPLE_RENDERS.livingNordic.src, EXAMPLE_RENDERS.livingNordic.label)
+  push('cream', EXAMPLE_RENDERS.livingWabi.src, EXAMPLE_RENDERS.livingWabi.label)
+
+  if (currentUrl) {
+    const hit = history.find((h) => h.imageUrl === currentUrl)
+    push('cur', currentUrl, hit?.preview.styleLabel ?? hit?.title ?? '当前效果')
+  }
+  if (refUrl) push('ref', refUrl, '参考风格')
+  for (const h of history) {
+    if (h.imageUrl) push(h.id, h.imageUrl, h.preview.styleLabel ?? h.title)
+  }
+  return cards.slice(0, 2)
 }
 
 function mapSpaceToRoomType(spaceId: string): string {

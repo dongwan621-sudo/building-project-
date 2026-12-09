@@ -2,13 +2,13 @@
 export const EXAMPLE_RENDERS = {
   livingWabi: {
     src: '/renders/render-living-wabi.jpg',
-    label: '客厅 · 侘寂原木',
+    label: '奶油·大厅',
     roomType: 'living',
     styleKey: 'wabi',
   },
   livingNordic: {
     src: '/renders/render-living-nordic.jpg',
-    label: '客厅 · 北欧清透',
+    label: '法式风',
     roomType: 'living',
     styleKey: 'nordic',
   },
