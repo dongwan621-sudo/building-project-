@@ -29,7 +29,9 @@ interface LocaleContextValue {
 const LocaleContext = createContext<LocaleContextValue | null>(null)
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(detectInitialLocale)
+  const [locale, setLocaleState] = useState<Locale>(() =>
+    hasChosenLanguage() ? detectInitialLocale() : 'zh',
+  )
   const [languageChosen, setLanguageChosen] = useState(hasChosenLanguage)
 
   const setLocale = useCallback(

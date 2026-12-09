@@ -5,6 +5,7 @@ import { AssetLibraryDialog } from '../components/AssetLibraryDialog'
 import { EditDialog } from '../components/EditDialog'
 import { FlowContinuity } from '../components/FlowContinuity'
 import { RenderConfigForm } from '../components/RenderConfigForm'
+import { ScanGenerateBridge } from '../components/ScanGenerateBridge'
 import { StepRail } from '../components/StepRail'
 import type { LibraryAsset } from '../data/assetLibrary'
 import { EXAMPLE_RENDERS } from '../data/exampleRenders'
@@ -164,7 +165,7 @@ export function StudioPage() {
     })
     await runDepthWithRef(
       ref,
-      `把素材库「${asset.title}」用到我家${room.name}`,
+      `基于整屋扫描「${room.name}」三维结构与上一版生成效果，把素材库「${asset.title}」用到我家空间`,
     )
   }
 
@@ -175,7 +176,7 @@ export function StudioPage() {
     const prevFinalUrl = prevFinal?.imageUrl
     setBusy(true)
     setRenderProgress(0)
-    setPipelineLabel('接着上一版最终效果，换新图出图…')
+    setPipelineLabel('基于扫描三维结构，接着上一版生成效果出图…')
     const draftId = `rd-draft-${Date.now()}`
     const styleName = ref.name
     const spaceLabel =
@@ -183,7 +184,7 @@ export function StudioPage() {
     const furn = furniture.length ? `家具：${furniture.join('、')}` : '家具按风格默认'
     const promptText =
       prompt ??
-      `毛坯${spaceLabel}，参考「${styleName}」，${furn}，按整屋三维结构深度出图`
+      `基于整屋扫描毛坯${spaceLabel}（${room.areaSqm.toFixed(1)}㎡），参考「${styleName}」，${furn}，按三维结构深度出图`
 
     addRender({
       id: draftId,
@@ -234,7 +235,7 @@ export function StudioPage() {
       addMessage({
         id: `m-${Date.now()}`,
         role: 'assistant',
-        content: `已接着上一版最终效果，把「${styleName}」应用到「${room.name}」。可继续对话微调，或去下载/选料。`,
+        content: `已基于整屋扫描的「${room.name}」三维结构（${room.areaSqm.toFixed(1)}㎡），接着上一版生成效果，把「${styleName}」落到我家空间。可继续对话微调，或去下载/选料。`,
         createdAt: Date.now(),
         attachments: result.imageUrl ? [result.imageUrl] : undefined,
       })
@@ -317,7 +318,7 @@ export function StudioPage() {
       addMessage({
         id: `m-${Date.now()}`,
         role: 'assistant',
-        content: `空间效果图已生成（${room.name}）。可打开对话框继续修改，或去下载 / 选料。`,
+        content: `已结合整屋扫描与三维结构，为「${room.name}」（${room.areaSqm.toFixed(1)}㎡）生成效果。下面可接着这张图换风格或对话微调。`,
         createdAt: Date.now(),
         attachments: result.imageUrl ? [result.imageUrl] : undefined,
       })
@@ -380,7 +381,7 @@ export function StudioPage() {
       addMessage({
         id: `m-${Date.now()}`,
         role: 'assistant',
-        content: `「${opLabel(op)}」已完成。可继续在对话框修改。`,
+        content: `「${opLabel(op)}」已完成，仍锁定扫描「${room.name}」结构，并接着上一版生成效果。可继续修改。`,
         createdAt: Date.now(),
         attachments: result.imageUrl ? [result.imageUrl] : undefined,
       })
@@ -434,17 +435,15 @@ export function StudioPage() {
         </>
       ) : (
         <>
-          <FlowContinuity
+          <ScanGenerateBridge
+            plan={floorPlan}
+            roomId={room.id}
+            render={latestReady}
             partLabel={t('part2.label')}
-            title={t('studio.part2Title')}
-            subtitle={t('studio.part2Sub')}
-            baselineLabel={t('studio.part2Baseline')}
-            baselineImage={latestReady.imageUrl}
-            nextHint={t('studio.part2Next')}
           />
 
           <section className="panel style-pick">
-            <div className="row space-between" style={{ marginBottom: 10 }}>
+            <div className="row space-between" style={{ marginBottom: 6 }}>
               <strong>选择喜欢的风格</strong>
               <button
                 type="button"
@@ -455,45 +454,50 @@ export function StudioPage() {
                 查看全部
               </button>
             </div>
+            <p className="muted" style={{ margin: '0 0 10px', fontSize: '.8rem' }}>
+              风格会落到刚才扫描的「{room.name}」三维结构上，并接着当前生成效果继续。
+            </p>
             <div className="style-cards">
-              {buildStyleCards(latestReady.imageUrl, readyHistory, activeRef?.dataUrl).map(
-                (card) => (
-                  <button
-                    key={card.id}
-                    type="button"
-                    className={`style-card ${card.src === latestReady.imageUrl ? 'on' : ''}`}
-                    disabled={busy}
-                    onClick={() => {
-                      if (card.src === latestReady.imageUrl) {
-                        setDialogOpen(true)
-                        return
-                      }
-                      const ref: StyleReference = {
-                        id: `st-${Date.now()}`,
-                        name: card.title,
-                        dataUrl: card.src,
-                        tags: [card.title],
-                        uploadedAt: Date.now(),
-                      }
-                      addStyleRef(ref)
-                      setSelectedStyleId(ref.id)
-                      void runDepthWithRef(
-                        ref,
-                        `不喜欢上一版，我想根据「${card.title}」效果微调`,
-                      )
-                    }}
-                  >
-                    <img src={card.src} alt={card.title} />
-                    <span>{card.title}</span>
-                  </button>
-                ),
-              )}
+              {buildStyleCards(latestReady, readyHistory, activeRef?.dataUrl).map((card) => (
+                <button
+                  key={card.id}
+                  type="button"
+                  className={`style-card ${card.kind === 'current' ? 'on' : ''}`}
+                  disabled={busy}
+                  onClick={() => {
+                    if (card.kind === 'current') {
+                      setDialogOpen(true)
+                      return
+                    }
+                    const ref: StyleReference = {
+                      id: `st-${Date.now()}`,
+                      name: card.title,
+                      dataUrl: card.src,
+                      tags: [card.title, '应用到扫描空间'],
+                      uploadedAt: Date.now(),
+                    }
+                    addStyleRef(ref)
+                    setSelectedStyleId(ref.id)
+                    void runDepthWithRef(
+                      ref,
+                      `基于整屋扫描的「${room.name}」三维结构，接着上一版生成效果，改用「${card.title}」风格微调`,
+                    )
+                  }}
+                >
+                  <img src={card.src} alt={card.title} />
+                  <span>{card.title}</span>
+                  <em>{card.kind === 'current' ? '扫描空间·当前生成' : '应用到我家扫描空间'}</em>
+                </button>
+              ))}
             </div>
           </section>
 
           <section className="panel revise-panel">
             <p className="revise-kicker">二 · 打开对话：根据当前效果微调</p>
-            <strong>快速修改（基于当前所选风格）</strong>
+            <strong>快速修改（基于扫描结构 + 当前生成效果）</strong>
+            <p className="muted" style={{ margin: '6px 0 0', fontSize: '.78rem' }}>
+              每次修改都锁定整屋扫描尺寸，只改材质 / 家具 / 光影。
+            </p>
             <div className="revise-grid">
               {REVISE_CHIPS.map((chip) => (
                 <button
@@ -507,15 +511,21 @@ export function StudioPage() {
                         id: `st-${Date.now()}`,
                         name: chip.label,
                         dataUrl: EXAMPLE_RENDERS.livingWabi.src,
-                        tags: ['侘寂', chip.label],
+                        tags: ['侘寂', chip.label, '扫描空间'],
                         uploadedAt: Date.now(),
                       }
                       addStyleRef(ref)
                       setSelectedStyleId(ref.id)
-                      void runDepthWithRef(ref, chip.label)
+                      void runDepthWithRef(
+                        ref,
+                        `基于扫描「${room.name}」三维结构与上一版生成效果：${chip.label}`,
+                      )
                       return
                     }
-                    void runRevise(chip.label, chip.op)
+                    void runRevise(
+                      `基于扫描「${room.name}」当前生成效果：${chip.label}`,
+                      chip.op,
+                    )
                   }}
                 >
                   {chip.label}
@@ -529,7 +539,7 @@ export function StudioPage() {
               onClick={() => setDialogOpen(true)}
             >
               <MessageSquare size={16} />
-              打开对话：根据当前效果微调
+              打开对话：接着扫描空间当前效果微调
             </button>
             <div className="part3-row">
               <button
@@ -594,6 +604,7 @@ export function StudioPage() {
         open={dialogOpen}
         onClose={() => setDialogOpen(false)}
         roomName={room.name}
+        roomMeta={`锁定扫描结构 · ${room.areaSqm.toFixed(1)}㎡ · 层高 ${floorPlan.ceilingHeightM}m · 精度约 90%+`}
         latestReady={latestReady ?? null}
         history={readyHistory}
         activeRef={activeRef ?? null}
@@ -717,8 +728,16 @@ export function StudioPage() {
         }
         .style-card span {
           display: block;
-          padding: 8px 10px;
+          padding: 8px 10px 0;
           font-size: .86rem;
+          font-weight: 600;
+        }
+        .style-card em {
+          display: block;
+          padding: 2px 10px 8px;
+          font-style: normal;
+          font-size: .68rem;
+          color: var(--accent);
           font-weight: 600;
         }
         .revise-panel { padding: 14px; margin-bottom: 12px; }
@@ -761,28 +780,54 @@ export function StudioPage() {
 }
 
 function buildStyleCards(
-  currentUrl: string | undefined,
+  current: { id: string; imageUrl?: string; preview: { styleLabel?: string }; title: string },
   history: { id: string; imageUrl?: string; preview: { styleLabel?: string }; title: string }[],
   refUrl?: string,
 ) {
-  const cards: { id: string; src: string; title: string }[] = []
-  const push = (id: string, src: string, title: string) => {
-    if (!src || cards.some((c) => c.src === src)) return
-    cards.push({ id, src, title: shortStyleTitle(title) })
+  const cards: { id: string; src: string; title: string; kind: 'current' | 'alt' }[] = []
+
+  // 左卡：前面扫描后生成的当前最终效果
+  if (current.imageUrl) {
+    cards.push({
+      id: 'current-gen',
+      src: current.imageUrl,
+      title: shortStyleTitle(current.preview.styleLabel ?? current.title ?? '当前生成'),
+      kind: 'current',
+    })
   }
 
-  // 产品稿双卡：法式风 / 奶油·大厅
-  push('fr', EXAMPLE_RENDERS.livingNordic.src, EXAMPLE_RENDERS.livingNordic.label)
-  push('cream', EXAMPLE_RENDERS.livingWabi.src, EXAMPLE_RENDERS.livingWabi.label)
-
-  if (currentUrl) {
-    const hit = history.find((h) => h.imageUrl === currentUrl)
-    push('cur', currentUrl, hit?.preview.styleLabel ?? hit?.title ?? '当前效果')
+  // 右卡：可换到扫描空间上的另一风格（优先参考图 / 历史 / 产品稿法式·奶油）
+  const alts: { id: string; src: string; title: string }[] = []
+  if (refUrl && refUrl !== current.imageUrl) {
+    alts.push({ id: 'ref', src: refUrl, title: '参考风格' })
   }
-  if (refUrl) push('ref', refUrl, '参考风格')
   for (const h of history) {
-    if (h.imageUrl) push(h.id, h.imageUrl, h.preview.styleLabel ?? h.title)
+    if (h.imageUrl && h.imageUrl !== current.imageUrl) {
+      alts.push({
+        id: h.id,
+        src: h.imageUrl,
+        title: shortStyleTitle(h.preview.styleLabel ?? h.title),
+      })
+    }
   }
+  alts.push(
+    {
+      id: 'fr',
+      src: EXAMPLE_RENDERS.livingNordic.src,
+      title: EXAMPLE_RENDERS.livingNordic.label,
+    },
+    {
+      id: 'cream',
+      src: EXAMPLE_RENDERS.livingWabi.src,
+      title: EXAMPLE_RENDERS.livingWabi.label,
+    },
+  )
+
+  const alt = alts.find((a) => a.src !== current.imageUrl)
+  if (alt) {
+    cards.push({ ...alt, kind: 'alt' })
+  }
+
   return cards.slice(0, 2)
 }
 

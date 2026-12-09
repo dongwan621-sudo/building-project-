@@ -13,6 +13,8 @@ interface Props {
   open: boolean
   onClose: () => void
   roomName: string
+  /** 扫描房间面积等，用于提示改图锁定结构 */
+  roomMeta?: string
   latestReady: RenderResult | null
   history?: RenderResult[]
   activeRef: StyleReference | null
@@ -34,6 +36,7 @@ export function EditDialog({
   open,
   onClose,
   roomName,
+  roomMeta,
   latestReady,
   history = [],
   activeRef,
@@ -88,11 +91,16 @@ export function EditDialog({
           <header className="edit-dialog-head">
             <div>
               <p className="brand muted" style={{ margin: 0, fontSize: '0.78rem' }}>
-                二 · 根据当前效果微调
+                二 · 接着扫描空间的生成效果微调
               </p>
               <h2 className="h2" style={{ margin: '2px 0 0', fontSize: '1.12rem' }}>
                 对话改「{roomName}」
               </h2>
+              {roomMeta && (
+                <p className="muted" style={{ margin: '4px 0 0', fontSize: '.72rem' }}>
+                  {roomMeta}
+                </p>
+              )}
             </div>
             <button className="edit-close" onClick={onClose} aria-label="关闭对话框">
               <X size={18} />
@@ -118,17 +126,21 @@ export function EditDialog({
           <div className="edit-dialog-chat">
             <div className="edit-bubble assistant">
               <p>
-                已按当前风格生成整体效果。可继续微调局部细节，满意后下载或点选用料。
+                已基于整屋扫描的「{roomName}」三维结构生成效果
+                {latestReady?.preview.styleLabel
+                  ? `（${latestReady.preview.styleLabel}）`
+                  : ''}
+                。下面大图是上一步生成结果，可继续微调局部，或换风格仍锁定同一扫描户型。
               </p>
             </div>
 
             {baseline && (
               <figure className="edit-hero">
-                <img src={baseline} alt="当前最终效果" />
+                <img src={baseline} alt="扫描空间上的当前生成效果" />
                 <figcaption>
                   {latestReady
-                    ? `${opLabel(latestReady.pipeline ?? 'depth_render')} · ${latestReady.preview.styleLabel ?? roomName}`
-                    : '当前最终效果'}
+                    ? `扫描空间生成 · ${opLabel(latestReady.pipeline ?? 'depth_render')} · ${latestReady.preview.styleLabel ?? roomName}`
+                    : '当前生成效果'}
                 </figcaption>
               </figure>
             )}
