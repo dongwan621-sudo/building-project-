@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Camera, CheckCircle2, Loader2 } from 'lucide-react'
+import { Camera, CheckCircle2, Loader2, Ruler } from 'lucide-react'
 import { StepRail } from '../components/StepRail'
+import { SCAN_ROOMS } from '../data/renderForm'
 import { useProject } from '../context/ProjectContext'
 import { generateFloorPlanFromScan, simulateScan } from '../lib/mockAi'
 
@@ -11,6 +12,10 @@ export function Scan() {
   const [phase, setPhase] = useState<'idle' | 'scanning' | 'building' | 'done'>(
     project.scanComplete ? 'done' : 'idle',
   )
+  const [covered, setCovered] = useState(
+    project.scanComplete ? SCAN_ROOMS.length : 0,
+  )
+  const [accuracy, setAccuracy] = useState(project.scanComplete ? 92 : 0)
   const running = useRef(false)
 
   useEffect(() => {
@@ -22,13 +27,21 @@ export function Scan() {
     running.current = true
     setPhase('scanning')
     setScanProgress(0)
+    setCovered(0)
+    setAccuracy(0)
     try {
       for await (const p of simulateScan()) {
         setScanProgress(p)
+        setCovered(Math.min(SCAN_ROOMS.length, Math.ceil((p / 100) * SCAN_ROOMS.length)))
+        // 整屋覆盖后尺寸精度逼近 90%+
+        setAccuracy(Math.min(93, Math.round(48 + p * 0.45)))
       }
       setPhase('building')
+      setAccuracy(91)
       const plan = await generateFloorPlanFromScan()
       completeScan(plan)
+      setAccuracy(92)
+      setCovered(SCAN_ROOMS.length)
       setPhase('done')
     } finally {
       running.current = false
@@ -39,12 +52,27 @@ export function Scan() {
     <main className="page">
       <StepRail step="scan" />
       <p className="brand muted" style={{ marginBottom: 6 }}>
-        宅境 · 扫房
+        宅境 · 整屋扫房
       </p>
-      <h1 className="h2">用手机扫描房屋</h1>
-      <p className="lead" style={{ marginBottom: 18 }}>
-        沿房间缓慢环拍，系统会识别墙体、门洞与净空，自动重建带尺寸的平面图。
+      <h1 className="h2">对着改造空间整屋拍照扫描</h1>
+      <p className="lead" style={{ marginBottom: 14 }}>
+        需覆盖完整户型各房间墙体与地面，才能生成完整 CAD 平面图与三维空间；尺寸精度目标约
+        90%。
       </p>
+
+      <section className="panel tip-card">
+        <div className="row space-between">
+          <strong>扫描要求</strong>
+          <span className="chip">
+            <Ruler size={14} /> 精度 ≥ 90%
+          </span>
+        </div>
+        <ul className="tip-list">
+          <li>沿每个房间缓慢环拍，补拍门洞、转角与落地窗</li>
+          <li>不要只扫局部改造面，需整屋覆盖才能出完整平面</li>
+          <li>系统重建墙体净空后，自动标注毫米级尺寸</li>
+        </ul>
+      </section>
 
       <div className={`scan-stage panel ${phase}`}>
         <div className="scan-viewport">
@@ -53,21 +81,35 @@ export function Scan() {
           <div className="scan-ring" />
           <div className="scan-core">
             {phase === 'idle' && <Camera size={36} />}
-            {phase === 'scanning' && <Loader2 size={36} className="spin" />}
-            {phase === 'building' && <Loader2 size={36} className="spin" />}
+            {(phase === 'scanning' || phase === 'building') && (
+              <Loader2 size={36} className="spin" />
+            )}
             {phase === 'done' && <CheckCircle2 size={36} />}
           </div>
           <p className="scan-status">
-            {phase === 'idle' && '准备开始扫描'}
-            {phase === 'scanning' && `重建点云中 ${project.scanProgress}%`}
-            {phase === 'building' && '生成 CAD 尺寸平面图…'}
-            {phase === 'done' && '平面图已生成'}
+            {phase === 'idle' && '准备整屋扫描'}
+            {phase === 'scanning' &&
+              `整屋点云重建 ${project.scanProgress}% · 精度约 ${accuracy}%`}
+            {phase === 'building' && '生成完整 CAD 平面图与尺寸…'}
+            {phase === 'done' && `完整平面已生成 · 尺寸精度约 ${accuracy}%`}
           </p>
         </div>
         <div className="scan-meter">
           <div style={{ width: `${project.scanProgress}%` }} />
         </div>
+        <div className="acc-row">
+          <span>覆盖房间 {covered}/{SCAN_ROOMS.length}</span>
+          <span>尺寸精度约 {accuracy}%</span>
+        </div>
       </div>
+
+      <section className="room-cover">
+        {SCAN_ROOMS.map((name, i) => (
+          <span key={name} className={`cover-chip ${i < covered ? 'on' : ''}`}>
+            {name}
+          </span>
+        ))}
+      </section>
 
       <div className="stack" style={{ marginTop: 16 }}>
         {phase !== 'done' ? (
@@ -76,26 +118,42 @@ export function Scan() {
             onClick={startScan}
             disabled={phase === 'scanning' || phase === 'building'}
           >
-            {phase === 'idle' ? '开始扫房' : '处理中…'}
+            {phase === 'idle' ? '开始整屋扫描' : '处理中…'}
           </button>
         ) : (
-          <button
-            className="btn btn-accent btn-block"
-            onClick={() => navigate('/floorplan')}
-          >
-            查看 CAD 平面图
-          </button>
+          <>
+            <button
+              className="btn btn-accent btn-block"
+              onClick={() => navigate('/floorplan')}
+            >
+              查看完整 CAD 平面图
+            </button>
+            <button
+              className="btn btn-ghost btn-block"
+              onClick={() => navigate('/space')}
+            >
+              查看三维空间图
+            </button>
+          </>
         )}
         <p className="muted" style={{ textAlign: 'center' }}>
-          演示模式：使用示例户型模拟扫描与重建结果
+          演示模式：模拟整屋扫描与约 90% 尺寸精度重建
         </p>
       </div>
 
       <style>{`
+        .tip-card { padding: 14px; margin-bottom: 14px; }
+        .tip-list {
+          margin: 10px 0 0;
+          padding-left: 18px;
+          color: var(--ink-soft);
+          font-size: .88rem;
+          line-height: 1.5;
+        }
         .scan-stage { padding: 14px; overflow: hidden; }
         .scan-viewport {
           position: relative;
-          height: 280px;
+          height: 260px;
           border-radius: 14px;
           background:
             linear-gradient(160deg, rgba(26,28,25,.88), rgba(47,107,90,.55)),
@@ -140,8 +198,9 @@ export function Scan() {
           backdrop-filter: blur(6px);
         }
         .scan-status {
-          position: absolute; bottom: 16px; margin: 0;
-          font-size: .9rem; letter-spacing: .02em; z-index: 2;
+          position: absolute; bottom: 16px; left: 12px; right: 12px;
+          margin: 0; text-align: center;
+          font-size: .86rem; letter-spacing: .02em; z-index: 2;
         }
         .scan-meter {
           margin-top: 12px; height: 6px; border-radius: 999px;
@@ -150,6 +209,28 @@ export function Scan() {
         .scan-meter > div {
           height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2));
           transition: width .25s ease;
+        }
+        .acc-row {
+          display: flex; justify-content: space-between;
+          margin-top: 8px; font-size: .8rem; color: var(--ink-soft);
+        }
+        .room-cover {
+          display: flex; flex-wrap: wrap; gap: 6px;
+          margin-top: 12px;
+        }
+        .cover-chip {
+          padding: 6px 10px;
+          border-radius: 999px;
+          border: 1px solid var(--line);
+          font-size: .75rem;
+          color: var(--stone);
+          background: rgba(255,255,255,.35);
+        }
+        .cover-chip.on {
+          color: var(--accent);
+          border-color: var(--accent);
+          background: var(--accent-soft);
+          font-weight: 600;
         }
         .spin { animation: spin 1s linear infinite; }
         @keyframes spin { to { transform: rotate(360deg); } }

@@ -203,7 +203,7 @@ export function welcomeMessage(): ChatMessage {
     id: 'm-welcome',
     role: 'assistant',
     content:
-      '把网上收藏的好看效果图上传过来，我会按你扫好的客厅三维结构做「深度出图」。不满意再说，我用光影重绘 / 精准重绘改到合适。',
+      '整屋扫描已得到 CAD / 三维结构。请选择空间类型与家具需求，点选或上传喜欢的参考图，点「生成」自动出空间效果图；不满意再对话修改。',
     createdAt: Date.now(),
   }
 }

@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ImagePlus, MessageSquare, Send, Sparkles, X } from 'lucide-react'
+import { MessageSquare, Send } from 'lucide-react'
 import { EditDialog } from '../components/EditDialog'
+import { RenderConfigForm } from '../components/RenderConfigForm'
 import { StepRail } from '../components/StepRail'
+import { FURNITURE_BY_SPACE, SPACE_TYPES } from '../data/renderForm'
 import { useProject } from '../context/ProjectContext'
 import {
   WEB_INSPIRATIONS,
@@ -33,6 +35,11 @@ export function StudioPage() {
   const [renderProgress, setRenderProgress] = useState(0)
   const [pipelineLabel, setPipelineLabel] = useState('')
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [spaceType, setSpaceType] = useState('living')
+  const [furniture, setFurniture] = useState<string[]>(
+    FURNITURE_BY_SPACE.living.slice(0, 3),
+  )
+  const [selectedStyleId, setSelectedStyleId] = useState<string | null>(null)
   const chatEnd = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -44,12 +51,37 @@ export function StudioPage() {
     chatEnd.current?.scrollIntoView({ behavior: 'smooth' })
   }, [project.messages, busy, pipelineLabel])
 
-  if (!plan) return null
+  const selected = useMemo(() => {
+    if (!plan) return null
+    const byType = plan.rooms.find((r) => mapSpaceToRoomType(spaceType) === r.type)
+    return (
+      plan.rooms.find((r) => r.id === project.selectedRoomId) ??
+      byType ??
+      plan.rooms[0] ??
+      null
+    )
+  }, [plan, project.selectedRoomId, spaceType])
 
-  const selected =
-    plan.rooms.find((r) => r.id === project.selectedRoomId) ?? plan.rooms[0]
+  if (!plan || !selected) return null
+
+  const floorPlan = plan
+  const room = selected
   const latestReady = project.renders.find((r) => r.status === 'ready')
-  const activeRef = project.styleRefs[0]
+  const activeRef =
+    project.styleRefs.find((r) => r.id === selectedStyleId) ?? project.styleRefs[0]
+
+  function onSpaceTypeChange(id: string) {
+    setSpaceType(id)
+    setFurniture(FURNITURE_BY_SPACE[id]?.slice(0, 3) ?? ['其他'])
+    const matched = floorPlan.rooms.find((r) => r.type === mapSpaceToRoomType(id))
+    if (matched) selectRoom(matched.id)
+  }
+
+  function toggleFurniture(name: string) {
+    setFurniture((prev) =>
+      prev.includes(name) ? prev.filter((x) => x !== name) : [...prev, name],
+    )
+  }
 
   async function onUpload(files: FileList | null) {
     if (!files?.length) return
@@ -57,31 +89,28 @@ export function StudioPage() {
     const dataUrl = await fileToDataUrl(file)
     const ref: StyleReference = {
       id: `st-${Date.now()}`,
-      name: file.name.replace(/\.[^.]+$/, '') || '网上收藏的效果图',
+      name: file.name.replace(/\.[^.]+$/, '') || '喜欢的参考图',
       dataUrl,
       tags: guessTags(file.name),
       uploadedAt: Date.now(),
     }
     addStyleRef(ref)
+    setSelectedStyleId(ref.id)
     addMessage({
       id: `m-${Date.now()}`,
       role: 'user',
-      content: `上传了我喜欢的效果图：${ref.name}`,
+      content: `上传了设计风格参考：${ref.name}`,
       createdAt: Date.now(),
       attachments: [dataUrl],
     })
-    setTimeout(() => {
-      addMessage({
-        id: `m-${Date.now() + 1}`,
-        role: 'assistant',
-        content: `已收到你喜欢的图。可在对话框里点「深度出图 · 放到我家」，或直接说想怎么改。`,
-        createdAt: Date.now(),
-      })
-      setDialogOpen(true)
-    }, 400)
   }
 
   function pickInspiration(insp: (typeof WEB_INSPIRATIONS)[number]) {
+    const existing = project.styleRefs.find((r) => r.dataUrl === insp.src)
+    if (existing) {
+      setSelectedStyleId(existing.id)
+      return
+    }
     const ref: StyleReference = {
       id: `st-${Date.now()}`,
       name: insp.name,
@@ -90,21 +119,23 @@ export function StudioPage() {
       uploadedAt: Date.now(),
     }
     addStyleRef(ref)
+    setSelectedStyleId(ref.id)
     addMessage({
       id: `m-${Date.now()}`,
       role: 'user',
-      content: `选用网上收藏：${insp.name}`,
+      content: `选用设计风格：${insp.name}`,
       createdAt: Date.now(),
       attachments: [insp.src],
     })
-    setTimeout(() => {
-      addMessage({
-        id: `m-${Date.now() + 1}`,
-        role: 'assistant',
-        content: `好，以这张为风格参考。点「深度出图 · 放到我家」，看看它在你家「${selected.name}」的效果。`,
-        createdAt: Date.now(),
-      })
-    }, 350)
+  }
+
+  function buildPrompt(extra?: string) {
+    const spaceLabel =
+      SPACE_TYPES.find((s) => s.id === spaceType)?.label ?? room.name
+    const furn = furniture.length ? `家具：${furniture.join('、')}` : '家具按风格默认'
+    const style = activeRef?.name ?? '当前参考风格'
+    const base = `毛坯${spaceLabel}，参考「${style}」，${furn}，按整屋三维结构深度出图`
+    return extra ? `${extra}；${base}` : base
   }
 
   async function sendChat() {
@@ -136,7 +167,7 @@ export function StudioPage() {
       addMessage({
         id: `m-${Date.now()}`,
         role: 'assistant',
-        content: '请先上传（或点选）一张你喜欢的效果图，再放到我家空间。',
+        content: '请先点选或上传一张喜欢的设计风格参考图，再点「生成」。',
         createdAt: Date.now(),
       })
       return
@@ -146,15 +177,13 @@ export function StudioPage() {
     setRenderProgress(0)
     setPipelineLabel('准备深度出图…')
     const draftId = `rd-draft-${Date.now()}`
-    const promptText =
-      prompt ??
-      `把「${activeRef.name}」放到我家${selected.name}（深度出图）`
+    const promptText = buildPrompt(prompt)
 
     addRender({
       id: draftId,
-      title: `${selected.name}效果图`,
-      roomId: selected.id,
-      roomName: selected.name,
+      title: `${room.name}效果图`,
+      roomId: room.id,
+      roomName: room.name,
       prompt: promptText,
       styleIds: project.styleRefs.map((s) => s.id),
       referenceUrl: activeRef.dataUrl,
@@ -162,7 +191,7 @@ export function StudioPage() {
       preview: {
         palette: ['#ccc', '#bbb', '#aaa'],
         mood: '生成中',
-        furnishings: [],
+        furnishings: furniture,
       },
       status: 'generating',
       createdAt: Date.now(),
@@ -174,9 +203,9 @@ export function StudioPage() {
         setPipelineLabel(step.label)
       }
       const result = await createRender({
-        roomId: selected.id,
-        roomName: selected.name,
-        roomType: selected.type,
+        roomId: room.id,
+        roomName: room.name,
+        roomType: room.type,
         prompt: promptText,
         styleRefs: project.styleRefs,
         pipeline: 'depth_render',
@@ -186,11 +215,15 @@ export function StudioPage() {
         id: draftId,
         status: 'ready',
         referenceUrl: activeRef.dataUrl,
+        preview: {
+          ...result.preview,
+          furnishings: furniture.length ? furniture : result.preview.furnishings,
+        },
       })
       addMessage({
         id: `m-${Date.now()}`,
         role: 'assistant',
-        content: `「深度出图」完成：参考图已迁移到你家「${selected.name}」。打开对话框继续用喜欢的图或文字修改。`,
+        content: `空间效果图已生成（${room.name}）。可打开对话框继续修改，或去下载 / 选料。`,
         createdAt: Date.now(),
         attachments: result.imageUrl ? [result.imageUrl] : undefined,
       })
@@ -211,9 +244,9 @@ export function StudioPage() {
 
     addRender({
       id: draftId,
-      title: `${selected.name} · ${opLabel(op)}`,
-      roomId: selected.id,
-      roomName: selected.name,
+      title: `${room.name} · ${opLabel(op)}`,
+      roomId: room.id,
+      roomName: room.name,
       prompt,
       styleIds: project.styleRefs.map((s) => s.id),
       referenceUrl: latestReady.imageUrl ?? activeRef?.dataUrl,
@@ -222,7 +255,7 @@ export function StudioPage() {
       preview: {
         palette: ['#ccc', '#bbb', '#aaa'],
         mood: '修改中',
-        furnishings: [],
+        furnishings: furniture,
       },
       status: 'generating',
       createdAt: Date.now(),
@@ -234,9 +267,9 @@ export function StudioPage() {
         setPipelineLabel(step.label)
       }
       const result = await createRender({
-        roomId: selected.id,
-        roomName: selected.name,
-        roomType: selected.type,
+        roomId: room.id,
+        roomName: room.name,
+        roomType: room.type,
         prompt,
         styleRefs: project.styleRefs,
         pipeline: op,
@@ -248,12 +281,12 @@ export function StudioPage() {
         id: draftId,
         status: 'ready',
         referenceUrl: latestReady.imageUrl ?? activeRef?.dataUrl,
-        title: `${selected.name} · ${opLabel(op)}`,
+        title: `${room.name} · ${opLabel(op)}`,
       })
       addMessage({
         id: `m-${Date.now()}`,
         role: 'assistant',
-        content: `「${opLabel(op)}」已完成。可在对话框里继续改，或查看效果图库版本。`,
+        content: `「${opLabel(op)}」已完成。可继续在对话框修改。`,
         createdAt: Date.now(),
         attachments: result.imageUrl ? [result.imageUrl] : undefined,
       })
@@ -269,76 +302,44 @@ export function StudioPage() {
     <main className="page studio-page">
       <StepRail step="studio" />
       <p className="brand muted" style={{ marginBottom: 6 }}>
-        宅境 · 放到我家
+        宅境 · 效果生成
       </p>
-      <h1 className="h2">喜欢的效果图 → 我家空间</h1>
+      <h1 className="h2">整屋结构已就绪，配置需求出效果图</h1>
       <p className="lead">
-        当前房间：
-        <select
-          className="room-select"
-          value={selected.id}
-          onChange={(e) => selectRoom(e.target.value)}
-        >
-          {plan.rooms.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name}
-            </option>
-          ))}
-        </select>
+        基于完整 CAD / 三维空间，选择空间类型、家具需求，点选或上传喜欢的参考图后一键生成。
       </p>
 
-      <section className="panel style-block">
-        <div className="row space-between">
-          <strong>上传网上收藏的效果图</strong>
-          <label className="btn btn-ghost upload-btn">
-            <ImagePlus size={16} />
-            上传
-            <input
-              type="file"
-              accept="image/*"
-              className="sr-only"
-              onChange={(e) => onUpload(e.target.files)}
-            />
-          </label>
-        </div>
-        <p className="muted" style={{ margin: '8px 0 0' }}>
-          或先点选一张演示灵感（模拟你在网上收藏的图）
-        </p>
-        <div className="insp-grid">
-          {WEB_INSPIRATIONS.map((insp) => (
-            <button
-              key={insp.id}
-              className={`insp-card ${activeRef?.dataUrl === insp.src ? 'on' : ''}`}
-              onClick={() => pickInspiration(insp)}
-            >
-              <img src={insp.src} alt={insp.name} />
-              <span>{insp.name.replace('网上收藏 · ', '')}</span>
-            </button>
-          ))}
-        </div>
-        {project.styleRefs.length > 0 && (
-          <div className="ref-grid">
-            {project.styleRefs.map((ref) => (
-              <figure key={ref.id} className="ref-item">
-                <img src={ref.dataUrl} alt={ref.name} />
-                <button
-                  className="ref-remove"
-                  aria-label="移除"
-                  onClick={() => removeStyleRef(ref.id)}
-                >
-                  <X size={14} />
-                </button>
-                <figcaption>{ref.name}</figcaption>
-              </figure>
-            ))}
+      <RenderConfigForm
+        spaceType={spaceType}
+        onSpaceType={onSpaceTypeChange}
+        furniture={furniture}
+        onToggleFurniture={toggleFurniture}
+        styleRefs={project.styleRefs}
+        selectedStyleId={selectedStyleId ?? activeRef?.id ?? null}
+        onSelectStyle={setSelectedStyleId}
+        onUploadStyle={(files) => void onUpload(files)}
+        onRemoveStyle={removeStyleRef}
+        onPickInspiration={pickInspiration}
+        busy={busy}
+        onGenerate={() => void runDepth()}
+        roomHint={`${room.name} · 层高 ${floorPlan.ceilingHeightM}m`}
+      />
+
+      {busy && (
+        <section className="panel" style={{ padding: 12, marginBottom: 12 }}>
+          <p style={{ margin: 0 }}>
+            {pipelineLabel || '生成中…'} {renderProgress}%
+          </p>
+          <div className="mini-meter">
+            <div style={{ width: `${renderProgress}%` }} />
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
       {latestReady?.imageUrl && (
         <section className="panel compare-panel">
           <div className="row space-between" style={{ marginBottom: 8 }}>
-            <strong>对比图</strong>
+            <strong>最新成图</strong>
             <span className="chip">{opLabel(latestReady.pipeline ?? 'depth_render')}</span>
           </div>
           <div className="compare-grid">
@@ -360,28 +361,12 @@ export function StudioPage() {
       )}
 
       <section className="panel chat-panel">
-        <div className="chat-list">
-          {project.messages.map((m) => (
-            <div key={m.id} className={`bubble ${m.role}`}>
-              <p>{m.content}</p>
-              {m.attachments?.map((src) => (
-                <img key={src.slice(0, 48)} src={src} alt="附件" className="bubble-img" />
-              ))}
-            </div>
-          ))}
-          {busy && (
-            <div className="bubble assistant">
-              <p>
-                {pipelineLabel || '处理中…'} {renderProgress}%
-              </p>
-              <div className="mini-meter">
-                <div style={{ width: `${renderProgress}%` }} />
-              </div>
-            </div>
-          )}
-          <div ref={chatEnd} />
+        <div className="row space-between" style={{ marginBottom: 8 }}>
+          <strong>快捷修改</strong>
+          <button className="btn btn-ghost" style={{ minHeight: 36 }} onClick={() => setDialogOpen(true)}>
+            <MessageSquare size={16} /> 打开对话框
+          </button>
         </div>
-
         {latestReady && (
           <div className="revise-row">
             {REVISE_CHIPS.map((chip) => (
@@ -397,7 +382,6 @@ export function StudioPage() {
             ))}
           </div>
         )}
-
         <div className="chat-compose">
           <input
             className="field"
@@ -417,48 +401,26 @@ export function StudioPage() {
             <Send size={18} />
           </button>
         </div>
-
-        <button
-          className="btn btn-accent btn-block"
-          style={{ marginTop: 10 }}
-          disabled={busy}
-          onClick={() => void runDepth()}
-        >
-          <Sparkles size={18} />
-          深度出图 · 放到我家{selected.name}
-        </button>
-        <button
-          className="btn btn-primary btn-block"
-          style={{ marginTop: 8 }}
-          onClick={() => setDialogOpen(true)}
-        >
-          <MessageSquare size={18} />
-          打开 AI 修改对话框
-        </button>
         {latestReady && (
-          <>
-            <button
-              className="btn btn-ghost btn-block"
-              style={{ marginTop: 8 }}
-              onClick={() => navigate('/renders')}
-            >
+          <div className="stack" style={{ marginTop: 10 }}>
+            <button className="btn btn-ghost btn-block" onClick={() => navigate('/renders')}>
               下载效果图 / 进入选料区
             </button>
             <button
               className="btn btn-ghost btn-block"
-              style={{ marginTop: 8 }}
               onClick={() => navigate(`/materials/${latestReady.id}`)}
             >
               按当前效果生成用料表
             </button>
-          </>
+          </div>
         )}
+        <div ref={chatEnd} />
       </section>
 
       <EditDialog
         open={dialogOpen}
         onClose={() => setDialogOpen(false)}
-        roomName={selected.name}
+        roomName={room.name}
         latestReady={latestReady ?? null}
         activeRef={activeRef ?? null}
         messages={project.messages}
@@ -481,7 +443,6 @@ export function StudioPage() {
           }
           if (op && latestReady) {
             void runRevise(t, op)
-            return
           }
         }}
         onRevise={(label, op) => void runRevise(label, op)}
@@ -490,58 +451,6 @@ export function StudioPage() {
 
       <style>{`
         .studio-page { padding-bottom: 8px; }
-        .room-select {
-          margin-left: 8px;
-          border: 1px solid var(--line-strong);
-          border-radius: 999px;
-          padding: 4px 10px;
-          background: rgba(255,255,255,.55);
-        }
-        .style-block { padding: 14px; margin: 14px 0; }
-        .upload-btn { min-height: 36px; padding: 0 12px; font-size: .82rem; }
-        .insp-grid {
-          display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 8px;
-          margin-top: 10px;
-        }
-        .insp-card {
-          border: 1px solid var(--line);
-          border-radius: 12px;
-          overflow: hidden;
-          padding: 0;
-          background: rgba(255,255,255,.45);
-          text-align: left;
-        }
-        .insp-card.on { outline: 2px solid var(--accent); }
-        .insp-card img {
-          width: 100%; height: 72px; object-fit: cover; display: block;
-        }
-        .insp-card span {
-          display: block; padding: 6px 8px; font-size: .75rem;
-        }
-        .ref-grid {
-          display: grid;
-          grid-template-columns: repeat(3, 1fr);
-          gap: 8px;
-          margin-top: 12px;
-        }
-        .ref-item {
-          position: relative; margin: 0;
-          border-radius: 10px; overflow: hidden;
-          border: 1px solid var(--line);
-        }
-        .ref-item img { aspect-ratio: 1; object-fit: cover; width: 100%; }
-        .ref-item figcaption {
-          font-size: .68rem; padding: 4px 6px; color: var(--ink-soft);
-          white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-        }
-        .ref-remove {
-          position: absolute; top: 4px; right: 4px;
-          width: 24px; height: 24px; border-radius: 50%;
-          background: rgba(26,28,25,.72); color: #fff;
-          display: grid; place-items: center;
-        }
         .compare-panel { padding: 12px; margin-bottom: 12px; }
         .compare-grid {
           display: grid;
@@ -557,35 +466,6 @@ export function StudioPage() {
           margin-top: 6px; font-size: .75rem; color: var(--ink-soft); text-align: center;
         }
         .chat-panel { padding: 12px; }
-        .chat-list {
-          max-height: 240px; overflow: auto;
-          display: flex; flex-direction: column; gap: 10px;
-          padding: 4px 2px 12px;
-        }
-        .bubble {
-          max-width: 88%;
-          padding: 10px 12px;
-          border-radius: 14px;
-          font-size: .9rem;
-          line-height: 1.45;
-        }
-        .bubble p { margin: 0; }
-        .bubble.user {
-          align-self: flex-end;
-          background: var(--ink);
-          color: var(--paper-2);
-          border-bottom-right-radius: 4px;
-        }
-        .bubble.assistant, .bubble.system {
-          align-self: flex-start;
-          background: rgba(255,255,255,.65);
-          border: 1px solid var(--line);
-          border-bottom-left-radius: 4px;
-        }
-        .bubble-img {
-          margin-top: 8px; border-radius: 8px; width: 100%;
-          max-height: 160px; object-fit: cover;
-        }
         .revise-row {
           display: flex; flex-wrap: wrap; gap: 6px;
           margin-bottom: 10px;
@@ -619,6 +499,18 @@ export function StudioPage() {
       `}</style>
     </main>
   )
+}
+
+function mapSpaceToRoomType(spaceId: string): string {
+  switch (spaceId) {
+    case 'study':
+    case 'kids':
+      return 'bedroom'
+    case 'entry':
+      return 'hallway'
+    default:
+      return spaceId
+  }
 }
 
 function guessTags(name: string): string[] {

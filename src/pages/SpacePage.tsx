@@ -27,7 +27,7 @@ export function SpacePage() {
       </p>
       <h1 className="h2">可交互三维户型</h1>
       <p className="lead" style={{ marginBottom: 14 }}>
-        由 CAD 平面图挤出墙体与层高，保留真实尺寸比例，作为效果图生成的空间底座。
+        由整屋 CAD 平面挤出墙体与层高，保留约 90% 尺寸精度，作为毛坯设计出图的空间底座。
       </p>
 
       <Space3D
@@ -49,7 +49,7 @@ export function SpacePage() {
       <div className="stack" style={{ marginTop: 14 }}>
         <button className="btn btn-primary btn-block" onClick={() => navigate('/studio')}>
           <Wand2 size={18} />
-          上传喜欢的图 · 深度出图放到我家
+          配置需求 · 上传参考图生成效果
         </button>
         <button className="btn btn-ghost btn-block" onClick={() => navigate('/floorplan')}>
           <MessageSquare size={18} />

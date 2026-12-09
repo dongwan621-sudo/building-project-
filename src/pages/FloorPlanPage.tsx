@@ -28,11 +28,14 @@ export function FloorPlanPage() {
       <div className="row space-between" style={{ alignItems: 'flex-start' }}>
         <div>
           <h1 className="h2">{plan.name}</h1>
-          <p className="lead">点击房间查看面积与尺寸标注（单位：mm）</p>
+          <p className="lead">整屋扫描生成的完整平面；点击房间查看面积与尺寸（单位：mm）</p>
         </div>
-        <span className="chip">
-          <Ruler size={14} /> {plan.totalAreaSqm}㎡
-        </span>
+        <div className="stack" style={{ gap: 6, alignItems: 'flex-end' }}>
+          <span className="chip">
+            <Ruler size={14} /> {plan.totalAreaSqm}㎡
+          </span>
+          <span className="chip">尺寸精度约 92%</span>
+        </div>
       </div>
 
       <div style={{ marginTop: 14 }}>
