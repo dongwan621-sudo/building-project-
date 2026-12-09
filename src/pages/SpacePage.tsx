@@ -4,9 +4,12 @@ import {
   Box,
   ImagePlus,
   MessageSquare,
+  ShoppingBag,
   Sparkles,
   Trash2,
 } from 'lucide-react'
+import { EffectShowcase } from '../components/EffectShowcase'
+import { FurnitureReplacePanel } from '../components/FurnitureReplacePanel'
 import { Space3D } from '../components/Space3D'
 import { StepRail } from '../components/StepRail'
 import { FURNITURE_BY_SPACE } from '../data/renderForm'
@@ -16,8 +19,11 @@ import {
   createRender,
   fileToDataUrl,
   simulateDepthPipeline,
+  simulateRevise,
 } from '../lib/mockAi'
 import type { StyleReference } from '../types'
+
+type SpacePhase = 'config' | 'showcase' | 'replace'
 
 function roomTypeToFurnitureKey(type: string): string {
   switch (type) {
@@ -52,6 +58,8 @@ export function SpacePage() {
   const [progress, setProgress] = useState(0)
   const [label, setLabel] = useState('')
   const [localEffectUrl, setLocalEffectUrl] = useState<string | null>(null)
+  const [activeRenderId, setLocalRenderId] = useState<string | null>(null)
+  const [phase, setPhase] = useState<SpacePhase>('config')
   const [viewMode, setViewMode] = useState<'structure' | 'effect' | 'split'>(
     'structure',
   )
@@ -187,14 +195,16 @@ export function SpacePage() {
         },
       })
       setActiveRender(draftId)
+      setLocalRenderId(draftId)
       if (result.imageUrl) {
         setLocalEffectUrl(result.imageUrl)
-        setViewMode('split')
+        setViewMode('effect')
+        setPhase('showcase')
       }
       addMessage({
         id: `m-${Date.now()}`,
         role: 'assistant',
-        content: `已在三维空间「${activeRoom.name}」按概念图配置并生成效果。可对照结构与效果；继续换单品或查商家。`,
+        content: `已在三维空间「${activeRoom.name}」按概念图生成效果。请先查看展示；若不喜欢沙发可上传喜欢的款式更换，再按产品找商家购买。`,
         createdAt: Date.now(),
         attachments: result.imageUrl ? [result.imageUrl] : undefined,
       })
@@ -203,6 +213,106 @@ export function SpacePage() {
       setProgress(0)
       setLabel('')
     }
+  }
+
+  async function replaceSofa(params: {
+    itemLabel: string
+    fromLabel: string
+    toLabel: string
+    likedItemUrl: string
+  }) {
+    if (busy || !localEffectUrl) return
+    const ref: StyleReference = {
+      id: `st-item-${Date.now()}`,
+      name: `喜欢的${params.itemLabel}`,
+      dataUrl: params.likedItemUrl,
+      tags: [params.itemLabel, '单品替换', params.toLabel],
+      uploadedAt: Date.now(),
+    }
+    addStyleRef(ref)
+    addMessage({
+      id: `m-${Date.now()}`,
+      role: 'user',
+      content: `不喜欢效果图里的${params.fromLabel}，上传喜欢的${params.itemLabel}更换为「${params.toLabel}」`,
+      createdAt: Date.now(),
+      attachments: [params.likedItemUrl],
+    })
+
+    setBusy(true)
+    setProgress(0)
+    setLabel(`更换${params.itemLabel}…`)
+    const draftId = `rd-draft-${Date.now()}`
+    const prompt = `在「${activeRoom.name}」当前效果中，把${params.fromLabel}替换为用户上传的喜欢的${params.itemLabel}`
+    const parentId = activeRenderId ?? undefined
+
+    addRender({
+      id: draftId,
+      title: `${activeRoom.name} · 换${params.itemLabel}`,
+      roomId: activeRoom.id,
+      roomName: activeRoom.name,
+      prompt,
+      styleIds: [ref.id],
+      referenceUrl: localEffectUrl,
+      pipeline: 'precise_redraw',
+      parentId,
+      preview: {
+        palette: ['#ccc', '#bbb', '#aaa'],
+        mood: '更换中',
+        furnishings: furniture,
+      },
+      status: 'generating',
+      createdAt: Date.now(),
+    })
+
+    try {
+      for await (const step of simulateRevise('precise_redraw')) {
+        setProgress(step.progress)
+        setLabel(`${params.toLabel} · ${step.label}`)
+      }
+      const result = await createRender({
+        roomId: activeRoom.id,
+        roomName: activeRoom.name,
+        roomType: activeRoom.type,
+        prompt,
+        styleRefs: [ref],
+        pipeline: 'precise_redraw',
+        parentId,
+        previousImageUrl: localEffectUrl,
+      })
+      updateRender(draftId, {
+        ...result,
+        id: draftId,
+        status: 'ready',
+        referenceUrl: localEffectUrl,
+        title: `${activeRoom.name} · 换${params.itemLabel}`,
+      })
+      setActiveRender(draftId)
+      setLocalRenderId(draftId)
+      if (result.imageUrl) {
+        setLocalEffectUrl(result.imageUrl)
+        setViewMode('effect')
+        setPhase('showcase')
+      }
+      addMessage({
+        id: `m-${Date.now()}`,
+        role: 'assistant',
+        content: `已更换${params.itemLabel}。可继续微调，或按「${params.itemLabel}」等产品找商家查看报价并购买。`,
+        createdAt: Date.now(),
+        attachments: result.imageUrl ? [result.imageUrl] : undefined,
+      })
+    } finally {
+      setBusy(false)
+      setProgress(0)
+      setLabel('')
+    }
+  }
+
+  function goMerchantsForSofa() {
+    const rid =
+      activeRenderId ??
+      project.renders.find((r) => r.status === 'ready' && r.imageUrl)?.id
+    if (!rid) return
+    navigate(`/materials/${rid}?focus=sofa`)
   }
 
   return (
@@ -253,137 +363,186 @@ export function SpacePage() {
         progress={progress}
       />
 
-      <section className="panel config-panel">
-        <div className="row space-between">
-          <strong>
-            <Box size={16} style={{ verticalAlign: '-2px', marginRight: 6 }} />
-            当前房间 · {activeRoom.name}
-          </strong>
-          <span className="muted">层高 {activePlan.ceilingHeightM} m</span>
-        </div>
-        <p className="muted" style={{ margin: '8px 0 0', fontSize: '.82rem' }}>
-          在选中的三维空间内配置效果：勾选家具并上传/点选概念图。
-        </p>
-
-        <div className="cfg-block">
+      {phase === 'config' && (
+        <section className="panel config-panel">
           <div className="row space-between">
-            <strong>家具配置</strong>
-            <span className="muted" style={{ fontSize: '.75rem' }}>
-              可多选
-            </span>
+            <strong>
+              <Box size={16} style={{ verticalAlign: '-2px', marginRight: 6 }} />
+              当前房间 · {activeRoom.name}
+            </strong>
+            <span className="muted">层高 {activePlan.ceilingHeightM} m</span>
           </div>
-          <div className="chip-row">
-            {furnitureOpts.map((name) => (
-              <button
-                key={name}
-                type="button"
-                className={`sel ${furniture.includes(name) ? 'on' : ''}`}
-                disabled={busy}
-                onClick={() => toggleFurniture(name)}
-              >
-                {name}
-              </button>
-            ))}
-          </div>
-        </div>
+          <p className="muted" style={{ margin: '8px 0 0', fontSize: '.82rem' }}>
+            选中房间后上传概念图，在三维空间生成效果；生成后会先展示成图。
+          </p>
 
-        <div className="cfg-block">
-          <div className="row space-between" style={{ marginBottom: 8 }}>
-            <strong>概念图</strong>
-            <span className="muted" style={{ fontSize: '.75rem' }}>
-              效果参考
-            </span>
+          <div className="cfg-block">
+            <div className="row space-between">
+              <strong>家具配置</strong>
+              <span className="muted" style={{ fontSize: '.75rem' }}>
+                可多选
+              </span>
+            </div>
+            <div className="chip-row">
+              {furnitureOpts.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  className={`sel ${furniture.includes(name) ? 'on' : ''}`}
+                  disabled={busy}
+                  onClick={() => toggleFurniture(name)}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
           </div>
-          <input
-            ref={fileRef}
-            type="file"
-            accept="image/*"
-            className="sr-only"
-            onChange={(e) => void onUploadConcept(e.target.files)}
+
+          <div className="cfg-block">
+            <div className="row space-between" style={{ marginBottom: 8 }}>
+              <strong>上传概念图</strong>
+              <span className="muted" style={{ fontSize: '.75rem' }}>
+                针对「{activeRoom.name}」
+              </span>
+            </div>
+            <p className="muted" style={{ margin: '0 0 10px', fontSize: '.82rem' }}>
+              上传你想要的空间效果概念图，或点选示例；系统锁定三维尺寸后按概念出图。
+            </p>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              className="sr-only"
+              onChange={(e) => void onUploadConcept(e.target.files)}
+            />
+            <div className="concept-rail">
+              <button
+                type="button"
+                className="concept-add"
+                disabled={busy}
+                onClick={() => fileRef.current?.click()}
+              >
+                <ImagePlus size={22} />
+                <span>上传概念图</span>
+              </button>
+              {WEB_INSPIRATIONS.map((insp) => (
+                <button
+                  key={insp.id}
+                  type="button"
+                  className={`concept-card ${concept?.dataUrl === insp.src ? 'on' : ''}`}
+                  disabled={busy}
+                  onClick={() => pickInspiration(insp)}
+                >
+                  <img src={insp.src} alt={insp.name} />
+                </button>
+              ))}
+              {project.styleRefs
+                .filter((r) => !WEB_INSPIRATIONS.some((i) => i.src === r.dataUrl))
+                .map((ref) => (
+                  <div
+                    key={ref.id}
+                    className={`concept-card uploaded ${conceptId === ref.id ? 'on' : ''}`}
+                  >
+                    <button
+                      type="button"
+                      className="concept-pick"
+                      disabled={busy}
+                      onClick={() => setConceptId(ref.id)}
+                    >
+                      <img src={ref.dataUrl} alt={ref.name} />
+                    </button>
+                    <button
+                      type="button"
+                      className="concept-del"
+                      aria-label="删除"
+                      disabled={busy}
+                      onClick={() => {
+                        removeStyleRef(ref.id)
+                        if (conceptId === ref.id) setConceptId(null)
+                      }}
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
+                ))}
+            </div>
+            {concept && (
+              <div className="concept-preview">
+                <img src={concept.dataUrl} alt={concept.name} />
+                <div>
+                  <strong>已选概念图</strong>
+                  <p className="muted">{concept.name}</p>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
+      {phase === 'showcase' && concept && roomEffect && (
+        <EffectShowcase
+          roomName={activeRoom.name}
+          conceptUrl={concept.dataUrl}
+          conceptName={concept.name}
+          effectUrl={roomEffect}
+          onReplaceSofa={() => setPhase('replace')}
+          onFindMerchants={goMerchantsForSofa}
+          onBackToConfig={() => {
+            setPhase('config')
+            setViewMode('structure')
+          }}
+        />
+      )}
+
+      {phase === 'replace' && roomEffect && (
+        <>
+          <FurnitureReplacePanel
+            roomName={activeRoom.name}
+            currentImage={roomEffect}
+            busy={busy}
+            onReplace={(p) => void replaceSofa(p)}
           />
-          <div className="concept-rail">
+          <div className="stack" style={{ marginTop: 8 }}>
             <button
               type="button"
-              className="concept-add"
+              className="btn btn-primary btn-block"
               disabled={busy}
-              onClick={() => fileRef.current?.click()}
+              onClick={goMerchantsForSofa}
             >
-              <ImagePlus size={22} />
-              <span>上传</span>
+              <ShoppingBag size={16} />
+              更换完成后 · 找沙发商家购买
             </button>
-            {WEB_INSPIRATIONS.map((insp) => (
-              <button
-                key={insp.id}
-                type="button"
-                className={`concept-card ${concept?.dataUrl === insp.src ? 'on' : ''}`}
-                disabled={busy}
-                onClick={() => pickInspiration(insp)}
-              >
-                <img src={insp.src} alt={insp.name} />
-              </button>
-            ))}
-            {project.styleRefs
-              .filter((r) => !WEB_INSPIRATIONS.some((i) => i.src === r.dataUrl))
-              .map((ref) => (
-                <div
-                  key={ref.id}
-                  className={`concept-card uploaded ${conceptId === ref.id ? 'on' : ''}`}
-                >
-                  <button
-                    type="button"
-                    className="concept-pick"
-                    disabled={busy}
-                    onClick={() => setConceptId(ref.id)}
-                  >
-                    <img src={ref.dataUrl} alt={ref.name} />
-                  </button>
-                  <button
-                    type="button"
-                    className="concept-del"
-                    aria-label="删除"
-                    disabled={busy}
-                    onClick={() => {
-                      removeStyleRef(ref.id)
-                      if (conceptId === ref.id) setConceptId(null)
-                    }}
-                  >
-                    <Trash2 size={12} />
-                  </button>
-                </div>
-              ))}
+            <button
+              type="button"
+              className="btn btn-ghost btn-block"
+              disabled={busy}
+              onClick={() => setPhase('showcase')}
+            >
+              返回效果展示
+            </button>
           </div>
-          {concept && (
-            <p className="muted" style={{ margin: '8px 0 0', fontSize: '.8rem' }}>
-              已选概念：{concept.name}
-            </p>
-          )}
-        </div>
-      </section>
+        </>
+      )}
 
       <div className="stack" style={{ marginTop: 14 }}>
-        <button
-          className="btn btn-accent btn-block"
-          disabled={busy || !concept}
-          onClick={() => void generateInSpace()}
-        >
-          <Sparkles size={18} />
-          在三维空间生成想要的效果
-        </button>
-        {roomEffect && (
-          <>
-            <button
-              className="btn btn-primary btn-block"
-              onClick={() => navigate('/studio')}
-            >
-              进入第二部分 · 换单品 / 查商家
-            </button>
-            <button
-              className="btn btn-ghost btn-block"
-              onClick={() => navigate('/renders')}
-            >
-              下载空间效果图
-            </button>
-          </>
+        {phase === 'config' && (
+          <button
+            className="btn btn-accent btn-block"
+            disabled={busy || !concept}
+            onClick={() => void generateInSpace()}
+          >
+            <Sparkles size={18} />
+            根据概念图生成想要的效果
+          </button>
+        )}
+        {roomEffect && phase !== 'config' && (
+          <button
+            className="btn btn-ghost btn-block"
+            disabled={busy}
+            onClick={() => navigate('/renders')}
+          >
+            下载空间效果图
+          </button>
         )}
         <button
           className="btn btn-ghost btn-block"
@@ -472,6 +631,19 @@ export function SpacePage() {
           background: rgba(26,28,25,.7); color: #fff;
           display: grid; place-items: center;
         }
+        .concept-preview {
+          margin-top: 12px;
+          display: flex; gap: 12px; align-items: center;
+          padding: 10px;
+          border-radius: 12px;
+          border: 1px solid var(--line);
+          background: rgba(255,255,255,.5);
+        }
+        .concept-preview img {
+          width: 64px; height: 64px; border-radius: 10px; object-fit: cover;
+        }
+        .concept-preview strong { display: block; font-size: .9rem; }
+        .concept-preview p { margin: 4px 0 0; font-size: .78rem; }
       `}</style>
     </main>
   )

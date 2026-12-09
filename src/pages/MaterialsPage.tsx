@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Check, ChevronRight, Phone, Store } from 'lucide-react'
 import { FlowContinuity } from '../components/FlowContinuity'
 import { StepRail } from '../components/StepRail'
@@ -10,6 +10,8 @@ import { buildMaterialList, formatMoney } from '../lib/bom'
 
 export function MaterialsPage() {
   const { renderId } = useParams()
+  const [search] = useSearchParams()
+  const focusCategory = search.get('focus')
   const navigate = useNavigate()
   const { project } = useProject()
   const { t, locale } = useLocale()
@@ -33,8 +35,25 @@ export function MaterialsPage() {
       setSelected([])
       return
     }
+    if (focusCategory) {
+      const focused = list.lines
+        .filter((l) => l.sku.category === focusCategory)
+        .map((l) => l.id)
+      setSelected(focused.length ? focused : list.lines.map((l) => l.id))
+      return
+    }
     setSelected(list.lines.map((l) => l.id))
-  }, [list])
+  }, [list, focusCategory])
+
+  const orderedLines = useMemo(() => {
+    if (!list) return []
+    if (!focusCategory) return list.lines
+    return [...list.lines].sort((a, b) => {
+      const ah = a.sku.category === focusCategory ? 0 : 1
+      const bh = b.sku.category === focusCategory ? 0 : 1
+      return ah - bh
+    })
+  }, [list, focusCategory])
 
   if (!render || !list) {
     return (
@@ -81,9 +100,11 @@ export function MaterialsPage() {
       <p className="brand muted" style={{ marginBottom: 6 }}>
         {t('materials.brand')}
       </p>
-      <h1 className="h2">满意效果后 · 点选产品用料</h1>
+      <h1 className="h2">满意效果后 · 点选产品找商家购买</h1>
       <p className="lead">
-        根据扫描三维空间与最终效果自动匹配相关产品。勾选需要的用料，再连接对应商家看报价与介绍。
+        {focusCategory === 'sofa'
+          ? '已优先列出效果图中的沙发等软装产品，点进商家查看报价与细节，可发起购买询价。'
+          : '根据扫描三维空间与最终效果自动匹配相关产品。勾选用料后连接商家看报价，按产品购买。'}
         {room
           ? ` · ${room.name} ${room.areaSqm.toFixed(1)}㎡ / ${project.floorPlan?.ceilingHeightM ?? 2.8}m`
           : ''}
@@ -122,12 +143,18 @@ export function MaterialsPage() {
       </section>
 
       <section className="stack" style={{ marginTop: 12 }}>
-        <p className="section-label">相关产品 / 用料（可多选）</p>
-        {list.lines.map((line) => {
+        <p className="section-label">
+          {focusCategory === 'sofa' ? '相关产品 · 沙发优先' : '相关产品 / 用料（可多选）'}
+        </p>
+        {orderedLines.map((line) => {
           const merchant = getMerchant(line.sku.merchantId)
           const on = selected.includes(line.id)
+          const focusOn = focusCategory === line.sku.category
           return (
-            <div key={line.id} className={`panel mat-row ${on ? 'on' : ''}`}>
+            <div
+              key={line.id}
+              className={`panel mat-row ${on ? 'on' : ''} ${focusOn ? 'focus' : ''}`}
+            >
               <button
                 type="button"
                 className={`check ${on ? 'on' : ''}`}
@@ -210,7 +237,7 @@ export function MaterialsPage() {
           }}
         >
           <Phone size={16} />
-          连接商家看报价（{selectedMerchants.length} 家）
+          找商家报价并购买（{selectedMerchants.length} 家）
         </button>
         <button
           className="btn btn-ghost btn-block"
@@ -255,6 +282,9 @@ export function MaterialsPage() {
         .mat-row.on {
           border-color: var(--accent);
           background: color-mix(in srgb, var(--accent-soft) 55%, white);
+        }
+        .mat-row.focus {
+          box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 35%, transparent);
         }
         .check {
           width: 26px; height: 26px; border-radius: 8px;

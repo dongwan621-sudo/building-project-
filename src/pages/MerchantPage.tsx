@@ -57,7 +57,7 @@ export function MerchantPage() {
         </h1>
         <p className="lead">{merchant.tagline}</p>
         <p className="muted" style={{ margin: '8px 0 0', fontSize: '.85rem' }}>
-          来自你喜欢的「{list.roomName} · {list.styleLabel}」效果用料，可直接询价。
+          来自你喜欢的「{list.roomName} · {list.styleLabel}」效果相关产品，可查看报价并购买。
         </p>
         <div className="meta-row">
           <span>
@@ -123,14 +123,17 @@ export function MerchantPage() {
       </section>
 
       <button
-        className="btn btn-primary btn-block"
+        className="btn btn-accent btn-block"
         style={{ marginTop: 14 }}
         onClick={() =>
           addMessageLikeInquiry(merchant.name, formatMoney(quote.amount, locale))
         }
       >
-        发送询价意向（演示）
+        按本单报价发起购买询价（演示）
       </button>
+      <a className="btn btn-primary btn-block" style={{ marginTop: 8 }} href={`tel:${merchant.contact}`}>
+        <Phone size={16} /> 电话联系商家购买
+      </a>
 
       <style>{`
         .back-link {
