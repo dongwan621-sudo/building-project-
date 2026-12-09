@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { MessageSquare, Send } from 'lucide-react'
+import { Library, MessageSquare, Send } from 'lucide-react'
+import { AssetLibraryDialog } from '../components/AssetLibraryDialog'
 import { EditDialog } from '../components/EditDialog'
 import { RenderConfigForm } from '../components/RenderConfigForm'
 import { StepRail } from '../components/StepRail'
+import type { LibraryAsset } from '../data/assetLibrary'
 import { FURNITURE_BY_SPACE, SPACE_TYPES } from '../data/renderForm'
 import { useProject } from '../context/ProjectContext'
 import {
@@ -35,6 +37,7 @@ export function StudioPage() {
   const [renderProgress, setRenderProgress] = useState(0)
   const [pipelineLabel, setPipelineLabel] = useState('')
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [libraryOpen, setLibraryOpen] = useState(false)
   const [spaceType, setSpaceType] = useState('living')
   const [furniture, setFurniture] = useState<string[]>(
     FURNITURE_BY_SPACE.living.slice(0, 3),
@@ -127,6 +130,101 @@ export function StudioPage() {
       createdAt: Date.now(),
       attachments: [insp.src],
     })
+  }
+
+  async function applyLibraryAsset(asset: LibraryAsset) {
+    const ref: StyleReference = {
+      id: `st-${Date.now()}`,
+      name: asset.title,
+      dataUrl: asset.src,
+      tags: [...asset.tags, asset.style],
+      uploadedAt: Date.now(),
+    }
+    addStyleRef(ref)
+    setSelectedStyleId(ref.id)
+    setLibraryOpen(false)
+    addMessage({
+      id: `m-${Date.now()}`,
+      role: 'user',
+      content: `不喜欢上一版，改用素材库「${asset.title}」放到我家空间`,
+      createdAt: Date.now(),
+      attachments: [asset.src],
+    })
+    // 等状态写入后再出图：用本次选中的 ref 直接跑
+    await runDepthWithRef(
+      ref,
+      `把素材库「${asset.title}」用到我家${room.name}`,
+    )
+  }
+
+  async function runDepthWithRef(ref: StyleReference, prompt?: string) {
+    if (busy) return
+    setBusy(true)
+    setRenderProgress(0)
+    setPipelineLabel('准备把新喜欢的图放到我家…')
+    const draftId = `rd-draft-${Date.now()}`
+    const styleName = ref.name
+    const spaceLabel =
+      SPACE_TYPES.find((s) => s.id === spaceType)?.label ?? room.name
+    const furn = furniture.length ? `家具：${furniture.join('、')}` : '家具按风格默认'
+    const promptText =
+      prompt ??
+      `毛坯${spaceLabel}，参考「${styleName}」，${furn}，按整屋三维结构深度出图`
+
+    addRender({
+      id: draftId,
+      title: `${room.name}效果图`,
+      roomId: room.id,
+      roomName: room.name,
+      prompt: promptText,
+      styleIds: [ref.id, ...project.styleRefs.map((s) => s.id)],
+      referenceUrl: ref.dataUrl,
+      pipeline: 'depth_render',
+      preview: {
+        palette: ['#ccc', '#bbb', '#aaa'],
+        mood: '生成中',
+        furnishings: furniture,
+      },
+      status: 'generating',
+      createdAt: Date.now(),
+    })
+
+    try {
+      for await (const step of simulateDepthPipeline()) {
+        setRenderProgress(step.progress)
+        setPipelineLabel(step.label)
+      }
+      const result = await createRender({
+        roomId: room.id,
+        roomName: room.name,
+        roomType: room.type,
+        prompt: promptText,
+        styleRefs: [ref, ...project.styleRefs],
+        pipeline: 'depth_render',
+      })
+      updateRender(draftId, {
+        ...result,
+        id: draftId,
+        status: 'ready',
+        referenceUrl: ref.dataUrl,
+        preview: {
+          ...result.preview,
+          furnishings: furniture.length ? furniture : result.preview.furnishings,
+        },
+      })
+      addMessage({
+        id: `m-${Date.now()}`,
+        role: 'assistant',
+        content: `已把「${styleName}」应用到你家「${room.name}」。若不满意，可再换素材库或上传新图。`,
+        createdAt: Date.now(),
+        attachments: result.imageUrl ? [result.imageUrl] : undefined,
+      })
+      setDialogOpen(true)
+    } finally {
+      setBusy(false)
+      setRenderProgress(0)
+      setPipelineLabel('')
+    }
   }
 
   function buildPrompt(extra?: string) {
@@ -320,6 +418,7 @@ export function StudioPage() {
         onUploadStyle={(files) => void onUpload(files)}
         onRemoveStyle={removeStyleRef}
         onPickInspiration={pickInspiration}
+        onOpenLibrary={() => setLibraryOpen(true)}
         busy={busy}
         onGenerate={() => void runDepth()}
         roomHint={`${room.name} · 层高 ${floorPlan.ceilingHeightM}m`}
@@ -357,6 +456,18 @@ export function StudioPage() {
               <figcaption>我家 · {latestReady.roomName}</figcaption>
             </figure>
           </div>
+          <button
+            className="btn btn-primary btn-block"
+            style={{ marginTop: 12 }}
+            disabled={busy}
+            onClick={() => setLibraryOpen(true)}
+          >
+            <Library size={16} />
+            不喜欢？去素材库换一张喜欢的图
+          </button>
+          <p className="muted" style={{ margin: '8px 0 0', textAlign: 'center' }}>
+            可搜索客户效果图，点选后自动用到你家空间
+          </p>
         </section>
       )}
 
@@ -447,6 +558,38 @@ export function StudioPage() {
         }}
         onRevise={(label, op) => void runRevise(label, op)}
         onDepth={() => void runDepth()}
+      />
+
+      <AssetLibraryDialog
+        open={libraryOpen}
+        onClose={() => setLibraryOpen(false)}
+        roomType={spaceType}
+        roomName={room.name}
+        busy={busy}
+        onPickAsset={(asset) => void applyLibraryAsset(asset)}
+        onUpload={async (files) => {
+          if (!files?.length) return
+          const file = files[0]
+          const dataUrl = await fileToDataUrl(file)
+          const ref: StyleReference = {
+            id: `st-${Date.now()}`,
+            name: file.name.replace(/\.[^.]+$/, '') || '突然喜欢的图',
+            dataUrl,
+            tags: guessTags(file.name),
+            uploadedAt: Date.now(),
+          }
+          addStyleRef(ref)
+          setSelectedStyleId(ref.id)
+          setLibraryOpen(false)
+          addMessage({
+            id: `m-${Date.now()}`,
+            role: 'user',
+            content: `上传了突然喜欢的图：${ref.name}`,
+            createdAt: Date.now(),
+            attachments: [dataUrl],
+          })
+          await runDepthWithRef(ref, `把新上传的喜欢的图用到我家${room.name}`)
+        }}
       />
 
       <style>{`

@@ -1,4 +1,4 @@
-import { ImagePlus, Sparkles, Trash2 } from 'lucide-react'
+import { ImagePlus, Library, Sparkles, Trash2 } from 'lucide-react'
 import { FURNITURE_BY_SPACE, SPACE_TYPES } from '../data/renderForm'
 import { WEB_INSPIRATIONS } from '../lib/mockAi'
 import type { StyleReference } from '../types'
@@ -14,6 +14,7 @@ interface Props {
   onUploadStyle: (files: FileList | null) => void
   onRemoveStyle: (id: string) => void
   onPickInspiration: (insp: (typeof WEB_INSPIRATIONS)[number]) => void
+  onOpenLibrary?: () => void
   busy: boolean
   onGenerate: () => void
   roomHint?: string
@@ -30,6 +31,7 @@ export function RenderConfigForm({
   onUploadStyle,
   onRemoveStyle,
   onPickInspiration,
+  onOpenLibrary,
   busy,
   onGenerate,
   roomHint,
@@ -101,9 +103,16 @@ export function RenderConfigForm({
       </div>
 
       <div className="form-block">
-        <strong>设计风格</strong>
+        <div className="row space-between">
+          <strong>设计风格</strong>
+          {onOpenLibrary && (
+            <button type="button" className="lib-link" onClick={onOpenLibrary}>
+              <Library size={14} /> 素材库
+            </button>
+          )}
+        </div>
         <p className="muted" style={{ margin: '4px 0 8px', fontSize: '.82rem' }}>
-          点选喜欢的参考图，或上传自己收藏的效果图
+          点选 / 上传喜欢的图，或搜索客户效果图素材库
         </p>
         <div className="style-rail">
           <label className="style-add">
@@ -175,7 +184,13 @@ export function RenderConfigForm({
           gap: 10px; margin-bottom: 12px;
         }
         .form-block { margin-top: 14px; }
-        .form-block > strong { display: block; margin-bottom: 8px; font-size: .92rem; }
+        .form-block > strong, .form-block .row > strong {
+          display: block; margin-bottom: 8px; font-size: .92rem;
+        }
+        .lib-link {
+          display: inline-flex; align-items: center; gap: 4px;
+          font-size: .78rem; font-weight: 600; color: var(--accent);
+        }
         .model-card {
           padding: 12px;
           border-radius: 12px;
