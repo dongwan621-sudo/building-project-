@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { MessageSquare } from 'lucide-react'
+import { ImageIcon, MessageSquare, Send } from 'lucide-react'
 import { AssetLibraryDialog } from '../components/AssetLibraryDialog'
 import { EditDialog } from '../components/EditDialog'
-import { FlowContinuity } from '../components/FlowContinuity'
 import { RenderConfigForm } from '../components/RenderConfigForm'
 import { ScanGenerateBridge } from '../components/ScanGenerateBridge'
 import { StepRail } from '../components/StepRail'
@@ -56,6 +55,7 @@ export function StudioPage() {
     FURNITURE_BY_SPACE.living.slice(0, 3),
   )
   const [selectedStyleId, setSelectedStyleId] = useState<string | null>(null)
+  const [quickText, setQuickText] = useState('')
   const chatEnd = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -409,13 +409,7 @@ export function StudioPage() {
 
       {!inPart2 ? (
         <>
-          <FlowContinuity
-            partLabel={t('part1.label')}
-            title={t('studio.part1Title')}
-            subtitle={t('studio.part1Sub')}
-            baselineLabel={t('studio.part1Baseline')}
-            nextHint={t('studio.part1Next')}
-          />
+          <p className="muted part1-kicker">{t('part1.label')}</p>
           <RenderConfigForm
             spaceType={spaceType}
             onSpaceType={onSpaceTypeChange}
@@ -430,8 +424,64 @@ export function StudioPage() {
             onOpenLibrary={() => setLibraryOpen(true)}
             busy={busy}
             onGenerate={() => void runDepth()}
-            roomHint={`${room.name} · ${floorPlan.ceilingHeightM}m`}
+            roomHint={`${room.name} · 层高 ${floorPlan.ceilingHeightM}m`}
           />
+          <section className="panel quick-revise">
+            <div className="row space-between" style={{ marginBottom: 10 }}>
+              <strong>{t('studio.quickTitle')}</strong>
+              <button
+                type="button"
+                className="open-dialog-btn"
+                disabled={busy}
+                onClick={() => setDialogOpen(true)}
+              >
+                <MessageSquare size={14} />
+                {t('studio.openDialog')}
+              </button>
+            </div>
+            <form
+              className="quick-row"
+              onSubmit={(e) => {
+                e.preventDefault()
+                const text = quickText.trim()
+                if (!text || busy) return
+                addMessage({
+                  id: `m-${Date.now()}`,
+                  role: 'user',
+                  content: text,
+                  createdAt: Date.now(),
+                })
+                setQuickText('')
+                setDialogOpen(true)
+                void runDepth(text)
+              }}
+            >
+              <input
+                className="quick-input"
+                value={quickText}
+                onChange={(e) => setQuickText(e.target.value)}
+                placeholder={t('studio.quickPlaceholder')}
+                disabled={busy}
+              />
+              <button
+                type="submit"
+                className="quick-send"
+                disabled={busy || !quickText.trim()}
+                aria-label="发送"
+              >
+                <Send size={16} />
+              </button>
+            </form>
+            <button
+              type="button"
+              className="gallery-fab"
+              onClick={() => setDialogOpen(true)}
+              aria-label="效果图"
+            >
+              <ImageIcon size={16} />
+              <span>{readyHistory.length}</span>
+            </button>
+          </section>
         </>
       ) : (
         <>
@@ -583,7 +633,7 @@ export function StudioPage() {
               onOpenLibrary={() => setLibraryOpen(true)}
               busy={busy}
               onGenerate={() => void runDepth()}
-              roomHint={`${room.name} · ${floorPlan.ceilingHeightM}m`}
+              roomHint={`${room.name} · 层高 ${floorPlan.ceilingHeightM}m`}
             />
           )}
         </>
@@ -592,7 +642,7 @@ export function StudioPage() {
       {busy && (
         <section className="panel" style={{ padding: 12, marginBottom: 12 }}>
           <p style={{ margin: 0 }}>
-            {pipelineLabel || t('studio.processing')} {renderProgress}%
+            {pipelineLabel || '准备深度出图…'} {renderProgress}%
           </p>
           <div className="mini-meter">
             <div style={{ width: `${renderProgress}%` }} />
@@ -697,7 +747,87 @@ export function StudioPage() {
       />
 
       <style>{`
-        .studio-page { padding-bottom: 8px; }
+        .studio-page { padding-bottom: 8px; position: relative; }
+        .part1-kicker {
+          margin: 0 0 4px;
+          font-size: .78rem;
+          font-weight: 600;
+          letter-spacing: .02em;
+        }
+        .quick-revise {
+          padding: 14px;
+          margin: 0 0 12px;
+          position: relative;
+        }
+        .open-dialog-btn {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          padding: 6px 10px;
+          border-radius: 999px;
+          border: 1px solid var(--line-strong);
+          background: rgba(255,255,255,.7);
+          font-size: .78rem;
+          font-weight: 600;
+          color: var(--ink);
+        }
+        .quick-row {
+          display: flex;
+          gap: 8px;
+          align-items: center;
+        }
+        .quick-input {
+          flex: 1;
+          min-width: 0;
+          padding: 12px 14px;
+          border-radius: 14px;
+          border: 1px solid var(--line-strong);
+          background: rgba(255,255,255,.75);
+          font-size: .9rem;
+        }
+        .quick-send {
+          width: 44px;
+          height: 44px;
+          border-radius: 50%;
+          display: grid;
+          place-items: center;
+          background: var(--ink);
+          color: #fff;
+          flex-shrink: 0;
+        }
+        .quick-send:disabled {
+          opacity: .4;
+        }
+        .gallery-fab {
+          position: absolute;
+          right: 12px;
+          bottom: -6px;
+          transform: translateY(50%);
+          z-index: 2;
+          width: 48px;
+          height: 48px;
+          border-radius: 50%;
+          background: #1a1c19;
+          color: #f4f0e8;
+          display: grid;
+          place-items: center;
+          box-shadow: 0 8px 20px rgba(26,28,25,.25);
+        }
+        .gallery-fab span {
+          position: absolute;
+          top: -2px;
+          right: -2px;
+          min-width: 18px;
+          height: 18px;
+          padding: 0 4px;
+          border-radius: 999px;
+          background: var(--accent);
+          color: #fff;
+          font-size: .65rem;
+          font-weight: 700;
+          display: grid;
+          place-items: center;
+        }
         .style-pick { padding: 14px; margin-bottom: 12px; }
         .linkish {
           color: var(--accent);

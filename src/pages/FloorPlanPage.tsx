@@ -76,7 +76,7 @@ export function FloorPlanPage() {
         onClick={() => navigate('/space')}
       >
         <Box size={18} />
-        接着平面图 · 生成三维空间图
+        生成三维空间图
       </button>
 
       <style>{`

@@ -57,6 +57,9 @@ export type MessageKey =
   | 'studio.part1Sub'
   | 'studio.part1Baseline'
   | 'studio.part1Next'
+  | 'studio.quickTitle'
+  | 'studio.openDialog'
+  | 'studio.quickPlaceholder'
   | 'studio.part2Title'
   | 'studio.part2Sub'
   | 'studio.part2Baseline'
@@ -161,14 +164,17 @@ const zh: Dict = {
   'scan.scanning': '扫描中…',
   'scan.building': '重建平面与三维…',
   'scan.done': '整屋扫描完成',
-  'scan.nextCad': '查看 CAD 平面图',
-  'scan.covered': '已覆盖房间',
-  'studio.part1Brand': '宅境 · 第一部分 · 出图',
+  'scan.nextCad': '查看完整 CAD 平面图',
+  'scan.covered': '覆盖房间',
+  'studio.part1Brand': '宅境 · AI 渲染',
   'studio.part2Brand': '宅境 · 第二部分 · 接着改图',
-  'studio.part1Title': '整屋结构已就绪，配置需求出效果图',
-  'studio.part1Sub': '基于上一步 CAD / 三维，选择空间类型、家具与参考图后生成。生成后将自动进入第二部分继续改图。',
+  'studio.part1Title': '毛坯设计',
+  'studio.part1Sub': '锁定整屋 CAD / 三维后，点选空间、家具与喜欢的参考图，一键出效果。',
   'studio.part1Baseline': '上一步：三维空间底座',
-  'studio.part1Next': '完成后进入第二部分',
+  'studio.part1Next': '生成后可对话微调',
+  'studio.quickTitle': '快捷修改',
+  'studio.openDialog': '打开对话框',
+  'studio.quickPlaceholder': '例如：光线再暖一点 / 沙发换成布艺…',
   'studio.part2Title': '接着上一步最终效果继续改',
   'studio.part2Sub': '换素材库图片、对话微调，都基于当前最终成图；满意后进入第三部分下载或选料。',
   'studio.part2Baseline': '上一步最终效果（将作为改图基线）',
@@ -272,14 +278,17 @@ const en: Dict = {
   'scan.scanning': 'Scanning…',
   'scan.building': 'Building plan & 3D…',
   'scan.done': 'Whole-home scan complete',
-  'scan.nextCad': 'View CAD floor plan',
+  'scan.nextCad': 'View full CAD floor plan',
   'scan.covered': 'Rooms covered',
-  'studio.part1Brand': 'ZhaiJing · Part 1 · Generate',
+  'studio.part1Brand': 'ZhaiJing · AI render',
   'studio.part2Brand': 'ZhaiJing · Part 2 · Revise',
-  'studio.part1Title': 'Structure ready — configure and generate',
-  'studio.part1Sub': 'Based on the CAD / 3D from the previous step. After generate, Part 2 opens automatically.',
+  'studio.part1Title': 'Shell design',
+  'studio.part1Sub': 'With whole-home CAD / 3D locked, pick space, furniture, and a style ref to generate.',
   'studio.part1Baseline': 'Previous: 3D space base',
-  'studio.part1Next': 'Then continue to Part 2',
+  'studio.part1Next': 'Then chat to fine-tune',
+  'studio.quickTitle': 'Quick edits',
+  'studio.openDialog': 'Open dialog',
+  'studio.quickPlaceholder': 'e.g. Warmer light / Fabric sofa…',
   'studio.part2Title': 'Continue from the previous final render',
   'studio.part2Sub': 'Library swaps and chat edits use the current final image. When satisfied, go to Part 3.',
   'studio.part2Baseline': 'Previous final (edit baseline)',

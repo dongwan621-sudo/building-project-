@@ -112,7 +112,7 @@ export function RenderConfigForm({
           )}
         </div>
         <p className="muted" style={{ margin: '4px 0 8px', fontSize: '.82rem' }}>
-          点选 / 上传喜欢的图，或搜索客户效果图素材库
+          点选喜欢的参考图，或上传自己收藏的效果图
         </p>
         <div className="style-rail">
           <label className="style-add">

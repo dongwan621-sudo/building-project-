@@ -49,7 +49,7 @@ export function SpacePage() {
       <div className="stack" style={{ marginTop: 14 }}>
         <button className="btn btn-primary btn-block" onClick={() => navigate('/studio')}>
           <Wand2 size={18} />
-          接着三维空间 · 配置需求出效果图
+          配置需求 · 上传参考图生成效果
         </button>
         <button className="btn btn-ghost btn-block" onClick={() => navigate('/floorplan')}>
           <MessageSquare size={18} />

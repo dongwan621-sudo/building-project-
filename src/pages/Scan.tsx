@@ -90,9 +90,9 @@ export function Scan() {
           <p className="scan-status">
             {phase === 'idle' && t('scan.start')}
             {phase === 'scanning' &&
-              `${t('scan.scanning')} ${project.scanProgress}% · ${accuracy}%`}
+              `整屋点云重建 ${project.scanProgress}% · 精度约 ${accuracy}%`}
             {phase === 'building' && t('scan.building')}
-            {phase === 'done' && `${t('scan.done')} · ${accuracy}%`}
+            {phase === 'done' && `完整平面已生成 · 尺寸精度约 ${accuracy}%`}
           </p>
         </div>
         <div className="scan-meter">
@@ -102,9 +102,7 @@ export function Scan() {
           <span>
             {t('scan.covered')} {covered}/{SCAN_ROOMS.length}
           </span>
-          <span>
-            {accuracy}%
-          </span>
+          <span>尺寸精度约 {accuracy}%</span>
         </div>
       </div>
 
