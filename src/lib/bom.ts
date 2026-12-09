@@ -136,8 +136,25 @@ export function buildMaterialList(
   }
 }
 
-export function formatMoney(n: number) {
-  return `¥${n.toLocaleString('zh-CN')}`
+export function formatMoney(n: number, locale = 'zh') {
+  const tag =
+    locale === 'zh'
+      ? 'zh-CN'
+      : locale === 'ja'
+        ? 'ja-JP'
+        : locale === 'ko'
+          ? 'ko-KR'
+          : locale === 'es'
+            ? 'es-ES'
+            : locale === 'fr'
+              ? 'fr-FR'
+              : locale === 'de'
+                ? 'de-DE'
+                : locale === 'pt'
+                  ? 'pt-BR'
+                  : 'en-US'
+  // Demo catalog is priced in CNY; keep ¥ while localizing digits.
+  return `¥${n.toLocaleString(tag)}`
 }
 
 export function merchantQuoteSummary(merchantId: string, list: MaterialList) {

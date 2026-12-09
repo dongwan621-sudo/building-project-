@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, MapPin, Phone, Star } from 'lucide-react'
 import { CATEGORY_LABEL, getMerchant } from '../data/merchants'
 import { useProject } from '../context/ProjectContext'
+import { useLocale } from '../i18n/LocaleContext'
 import { buildMaterialList, formatMoney, merchantQuoteSummary } from '../lib/bom'
 
 export function MerchantPage() {
@@ -11,6 +12,7 @@ export function MerchantPage() {
   const highlightSku = params.get('sku')
   const navigate = useNavigate()
   const { project } = useProject()
+  const { locale } = useLocale()
 
   const render =
     project.renders.find((r) => r.id === renderId) ??
@@ -80,7 +82,7 @@ export function MerchantPage() {
       <section className="panel block">
         <div className="row space-between">
           <strong>本单报价</strong>
-          <span className="quote-total">{formatMoney(quote.amount)}</span>
+          <span className="quote-total">{formatMoney(quote.amount, locale)}</span>
         </div>
         <p className="muted" style={{ margin: '6px 0 12px' }}>
           针对「{list.roomName} · {list.styleLabel}」用料 · {merchant.quoteNote}
@@ -95,13 +97,13 @@ export function MerchantPage() {
                 <strong>{line.sku.name}</strong>
                 <p className="muted" style={{ margin: '2px 0 0' }}>
                   {CATEGORY_LABEL[line.sku.category]} · {line.qty}
-                  {line.sku.unit} × {formatMoney(line.sku.unitPrice)}
+                  {line.sku.unit} × {formatMoney(line.sku.unitPrice, locale)}
                 </p>
                 <p className="muted" style={{ margin: '2px 0 0', fontSize: '.72rem' }}>
                   {line.note}
                 </p>
               </div>
-              <span>{formatMoney(line.amount)}</span>
+              <span>{formatMoney(line.amount, locale)}</span>
             </div>
           ))}
         </div>
@@ -121,7 +123,7 @@ export function MerchantPage() {
         className="btn btn-primary btn-block"
         style={{ marginTop: 14 }}
         onClick={() =>
-          addMessageLikeInquiry(merchant.name, formatMoney(quote.amount))
+          addMessageLikeInquiry(merchant.name, formatMoney(quote.amount, locale))
         }
       >
         发送询价意向（演示）

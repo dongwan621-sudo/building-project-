@@ -1,38 +1,45 @@
 import { useNavigate } from 'react-router-dom'
 import { ArrowRight, ScanLine, Sparkles } from 'lucide-react'
+import { LanguagePicker } from '../components/LanguagePicker'
 import { useProject } from '../context/ProjectContext'
+import { useLocale } from '../i18n/LocaleContext'
 
 export function Home() {
   const navigate = useNavigate()
   const { project, setStep } = useProject()
+  const { t, languageChosen } = useLocale()
 
   return (
     <main className="page home-page">
+      {!languageChosen && <LanguagePicker mode="full" />}
+
       <header className="home-hero">
-        <p className="brand home-brand">宅境</p>
-        <h1 className="h1">整屋扫描后，把喜欢的参考图放到我家</h1>
-        <p className="lead">
-          对着改造空间整屋拍照扫描，生成完整 CAD 平面与三维（尺寸精度约
-          90%）；再点选需求、上传喜欢的参考图，自动出空间效果图。
-        </p>
+        <div className="home-top">
+          <p className="brand home-brand">{t('brand')}</p>
+          {languageChosen && <LanguagePicker mode="compact" />}
+        </div>
+        <h1 className="h1">{t('home.headline')}</h1>
+        <p className="lead">{t('home.lead')}</p>
         <div className="home-cta stack">
           <button
             className="btn btn-primary btn-block"
+            disabled={!languageChosen}
             onClick={() => {
               setStep('scan')
               navigate('/scan')
             }}
           >
             <ScanLine size={18} />
-            开始整屋扫描
+            {t('home.ctaScan')}
             <ArrowRight size={18} />
           </button>
           {project.scanComplete && (
             <button
               className="btn btn-ghost btn-block"
+              disabled={!languageChosen}
               onClick={() => navigate('/studio')}
             >
-              已有结构 · 去配置需求出效果图
+              {t('home.ctaStudio')}
             </button>
           )}
         </div>
@@ -41,34 +48,37 @@ export function Home() {
       <section className="home-flow panel">
         <div className="row space-between" style={{ marginBottom: 12 }}>
           <h2 className="h2" style={{ margin: 0 }}>
-            第一部分工作流
+            {t('home.flowTitle')}
           </h2>
           <span className="chip">
-            <Sparkles size={14} /> 毛坯设计
+            <Sparkles size={14} /> {t('home.flowChip')}
           </span>
         </div>
         <ol className="flow-list">
           <li>
-            <strong>1. 整屋拍照扫描</strong>
-            <span>覆盖全部房间，才能生成完整平面；尺寸精度约 90%</span>
+            <strong>{t('home.flow1')}</strong>
+            <span>{t('home.flow1d')}</span>
           </li>
           <li>
-            <strong>2. CAD 平面图</strong>
-            <span>自动标注开间进深与房间面积</span>
+            <strong>{t('home.flow2')}</strong>
+            <span>{t('home.flow2d')}</span>
           </li>
           <li>
-            <strong>3. 三维空间图</strong>
-            <span>按真实比例挤出墙体与层高</span>
+            <strong>{t('home.flow3')}</strong>
+            <span>{t('home.flow3d')}</span>
           </li>
           <li>
-            <strong>4. 点选需求 + 参考图</strong>
-            <span>空间类型、家具清单，上传或点选喜欢的风格图</span>
+            <strong>{t('home.flow4')}</strong>
+            <span>{t('home.flow4d')}</span>
           </li>
           <li>
-            <strong>5. 自动生成效果图</strong>
-            <span>再对话修改、下载、选料与商家报价</span>
+            <strong>{t('home.flow5')}</strong>
+            <span>{t('home.flow5d')}</span>
           </li>
         </ol>
+        <p className="muted" style={{ margin: '14px 0 0', fontSize: '.85rem' }}>
+          {t('home.partsNote')}
+        </p>
       </section>
 
       <style>{`
@@ -78,13 +88,20 @@ export function Home() {
           gap: 22px;
           min-height: 100dvh;
           justify-content: center;
-          padding-top: 36px;
+          padding-top: 28px;
           padding-bottom: 36px;
+        }
+        .home-top {
+          display: flex;
+          align-items: flex-start;
+          justify-content: space-between;
+          gap: 10px;
+          margin-bottom: 8px;
         }
         .home-hero { animation: rise-in .55s ease both; }
         .home-brand {
           font-size: clamp(2.6rem, 12vw, 3.4rem);
-          margin: 0 0 18px;
+          margin: 0;
           background: linear-gradient(120deg, #1a1c19 20%, #2f6b5a 55%, #c4783a 100%);
           -webkit-background-clip: text;
           background-clip: text;

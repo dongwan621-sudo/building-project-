@@ -2,14 +2,17 @@ import { useMemo } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ChevronRight, Store } from 'lucide-react'
 import { FlowContinuity } from '../components/FlowContinuity'
+import { StepRail } from '../components/StepRail'
 import { CATEGORY_LABEL, getMerchant } from '../data/merchants'
 import { useProject } from '../context/ProjectContext'
+import { useLocale } from '../i18n/LocaleContext'
 import { buildMaterialList, formatMoney } from '../lib/bom'
 
 export function MaterialsPage() {
   const { renderId } = useParams()
   const navigate = useNavigate()
   const { project } = useProject()
+  const { t, locale } = useLocale()
 
   const render =
     project.renders.find((r) => r.id === renderId) ??
@@ -21,15 +24,18 @@ export function MaterialsPage() {
     [render, project.floorPlan],
   )
 
+  const room = project.floorPlan?.rooms.find((r) => r.id === render?.roomId)
+
   if (!render || !list) {
     return (
       <main className="page">
+        <StepRail step="renders" phase="part3" />
         <button className="back-link" onClick={() => navigate('/renders')}>
-          <ArrowLeft size={16} /> 返回效果图
+          <ArrowLeft size={16} /> {t('materials.back')}
         </button>
-        <p className="lead">还没有可生成用料表的效果图，请先完成深度出图。</p>
+        <p className="lead">{t('materials.empty')}</p>
         <button className="btn btn-primary" onClick={() => navigate('/studio')}>
-          去工作室
+          {t('materials.goStudio')}
         </button>
         <style>{`.back-link{display:inline-flex;align-items:center;gap:6px;margin-bottom:12px;color:var(--ink-soft);font-size:.9rem}`}</style>
       </main>
@@ -42,33 +48,42 @@ export function MaterialsPage() {
 
   return (
     <main className="page materials-page">
+      <StepRail step="renders" phase="part3" />
       <button className="back-link" onClick={() => navigate('/renders')}>
-        <ArrowLeft size={16} /> 返回效果图
+        <ArrowLeft size={16} /> {t('materials.back')}
       </button>
       <p className="brand muted" style={{ marginBottom: 6 }}>
-        宅境 · 选料区
+        {t('materials.brand')}
       </p>
-      <h1 className="h2">独立用料表</h1>
+      <h1 className="h2">{t('materials.title')}</h1>
       <p className="lead">
-        接着上一步最终效果「{list.roomName} · {list.styleLabel}」自动生成；点击材料查看商家报价与介绍。
+        {t('materials.lead')}
+        {room
+          ? ` · ${room.name} ${room.areaSqm.toFixed(1)}㎡ / ${project.floorPlan?.ceilingHeightM ?? 2.8}m`
+          : ''}
       </p>
 
       {render.imageUrl && (
         <FlowContinuity
-          partLabel="第二部分 · 选料"
-          title="用料依据：上一步最终效果"
-          baselineLabel="配料基线效果图"
+          partLabel={t('materials.continuityPart')}
+          title={t('materials.continuityTitle')}
+          baselineLabel={t('materials.continuityBaseline')}
           baselineImage={render.imageUrl}
+          nextHint={t('materials.autoNote')}
         />
       )}
 
       <section className="panel summary">
         <div className="row space-between">
-          <strong>预估合计</strong>
-          <span className="total">{formatMoney(list.totalAmount)}</span>
+          <strong>{t('materials.total')}</strong>
+          <span className="total">{formatMoney(list.totalAmount, locale)}</span>
         </div>
         <p className="muted" style={{ margin: '6px 0 0' }}>
-          共 {list.lines.length} 项 · {merchants.length} 家商家（演示报价）
+          {list.lines.length} {t('materials.items')} · {merchants.length}{' '}
+          {t('materials.merchants')}
+        </p>
+        <p className="muted" style={{ margin: '4px 0 0', fontSize: '.8rem' }}>
+          {t('materials.autoNote')} · {list.roomName} · {list.styleLabel}
         </p>
       </section>
 
@@ -88,14 +103,17 @@ export function MaterialsPage() {
               <div className="grow">
                 <div className="row space-between" style={{ gap: 8 }}>
                   <strong>{line.sku.name}</strong>
-                  <span>{formatMoney(line.amount)}</span>
+                  <span>{formatMoney(line.amount, locale)}</span>
                 </div>
                 <p className="muted" style={{ margin: '4px 0 0' }}>
                   {CATEGORY_LABEL[line.sku.category]} · {line.qty}
                   {line.sku.unit} · {line.sku.spec}
                 </p>
                 <p className="merchant-line">
-                  <Store size={12} /> {merchant?.name ?? '商家'}
+                  <Store size={12} /> {merchant?.name ?? '—'}
+                </p>
+                <p className="muted" style={{ margin: '4px 0 0', fontSize: '.72rem' }}>
+                  {line.note}
                 </p>
               </div>
               <ChevronRight size={18} className="chev" />
@@ -105,7 +123,7 @@ export function MaterialsPage() {
       </section>
 
       <section className="panel" style={{ marginTop: 14, padding: 14 }}>
-        <strong>相关商家</strong>
+        <strong>{t('materials.related')}</strong>
         <div className="merchant-chips">
           {merchants.map((id) => {
             const m = getMerchant(id)
@@ -127,15 +145,6 @@ export function MaterialsPage() {
         .back-link {
           display: inline-flex; align-items: center; gap: 6px;
           margin-bottom: 10px; color: var(--ink-soft); font-size: .9rem;
-        }
-        .mat-hero {
-          margin: 14px 0; overflow: hidden; padding: 0;
-        }
-        .mat-hero img {
-          width: 100%; height: 160px; object-fit: cover; display: block;
-        }
-        .mat-hero figcaption {
-          padding: 8px 12px; font-size: .78rem; color: var(--ink-soft);
         }
         .summary { padding: 14px; }
         .total {

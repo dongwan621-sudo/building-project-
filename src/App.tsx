@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { ProjectProvider } from './context/ProjectContext'
+import { LocaleProvider } from './i18n/LocaleContext'
 import { FloorPlanPage } from './pages/FloorPlanPage'
 import { Home } from './pages/Home'
 import { MaterialsPage } from './pages/MaterialsPage'
@@ -12,25 +13,27 @@ import { StudioPage } from './pages/StudioPage'
 
 export default function App() {
   return (
-    <ProjectProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route element={<Layout />}>
-            <Route index element={<Home />} />
-            <Route path="scan" element={<Scan />} />
-            <Route path="floorplan" element={<FloorPlanPage />} />
-            <Route path="space" element={<SpacePage />} />
-            <Route path="studio" element={<StudioPage />} />
-            <Route path="renders" element={<RendersPage />} />
-            <Route path="materials/:renderId" element={<MaterialsPage />} />
-            <Route
-              path="materials/:renderId/merchant/:merchantId"
-              element={<MerchantPage />}
-            />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
-    </ProjectProvider>
+    <LocaleProvider>
+      <ProjectProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route index element={<Home />} />
+              <Route path="scan" element={<Scan />} />
+              <Route path="floorplan" element={<FloorPlanPage />} />
+              <Route path="space" element={<SpacePage />} />
+              <Route path="studio" element={<StudioPage />} />
+              <Route path="renders" element={<RendersPage />} />
+              <Route path="materials/:renderId" element={<MaterialsPage />} />
+              <Route
+                path="materials/:renderId/merchant/:merchantId"
+                element={<MerchantPage />}
+              />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </ProjectProvider>
+    </LocaleProvider>
   )
 }

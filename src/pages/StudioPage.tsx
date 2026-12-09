@@ -9,6 +9,7 @@ import { StepRail } from '../components/StepRail'
 import type { LibraryAsset } from '../data/assetLibrary'
 import { FURNITURE_BY_SPACE, SPACE_TYPES } from '../data/renderForm'
 import { useProject } from '../context/ProjectContext'
+import { useLocale } from '../i18n/LocaleContext'
 import {
   WEB_INSPIRATIONS,
   assistantReply,
@@ -22,6 +23,7 @@ import type { StyleReference } from '../types'
 
 export function StudioPage() {
   const navigate = useNavigate()
+  const { t } = useLocale()
   const {
     project,
     setStep,
@@ -417,17 +419,17 @@ export function StudioPage() {
     <main className="page studio-page">
       <StepRail step="studio" phase={inPart2 ? 'part2' : 'part1'} />
       <p className="brand muted" style={{ marginBottom: 6 }}>
-        宅境 · {inPart2 ? '第二部分 · 接着改图' : '第一部分 · 出图'}
+        {inPart2 ? t('studio.part2Brand') : t('studio.part1Brand')}
       </p>
 
       {!inPart2 ? (
         <>
           <FlowContinuity
-            partLabel="第一部分"
-            title="整屋结构已就绪，配置需求出效果图"
-            subtitle="基于上一步 CAD / 三维，选择空间类型、家具与参考图后生成。生成后将自动进入第二部分继续改图。"
-            baselineLabel="上一步：三维空间底座"
-            nextHint="完成后进入第二部分"
+            partLabel={t('part1.label')}
+            title={t('studio.part1Title')}
+            subtitle={t('studio.part1Sub')}
+            baselineLabel={t('studio.part1Baseline')}
+            nextHint={t('studio.part1Next')}
           />
           <RenderConfigForm
             spaceType={spaceType}
@@ -443,23 +445,23 @@ export function StudioPage() {
             onOpenLibrary={() => setLibraryOpen(true)}
             busy={busy}
             onGenerate={() => void runDepth()}
-            roomHint={`${room.name} · 层高 ${floorPlan.ceilingHeightM}m`}
+            roomHint={`${room.name} · ${floorPlan.ceilingHeightM}m`}
           />
         </>
       ) : (
         <>
           <FlowContinuity
-            partLabel="第二部分"
-            title="接着上一步最终效果继续改"
-            subtitle="换素材库图片、对话微调，都基于当前最终成图；满意后再下载与选料。"
-            baselineLabel="上一步最终效果（将作为改图基线）"
+            partLabel={t('part2.label')}
+            title={t('studio.part2Title')}
+            subtitle={t('studio.part2Sub')}
+            baselineLabel={t('studio.part2Baseline')}
             baselineImage={latestReady.imageUrl}
-            nextHint="满意后 → 下载 / 选料"
+            nextHint={t('studio.part2Next')}
           />
 
           <section className="panel compare-panel">
             <div className="row space-between" style={{ marginBottom: 8 }}>
-              <strong>当前最终效果</strong>
+              <strong>{t('studio.finalEffect')}</strong>
               <span className="chip">{opLabel(latestReady.pipeline ?? 'depth_render')}</span>
             </div>
             <div className="compare-grid">
@@ -470,15 +472,17 @@ export function StudioPage() {
                     activeRef?.dataUrl ??
                     latestReady.imageUrl
                   }
-                  alt="参考/上一步"
+                  alt={t('studio.refImage')}
                 />
                 <figcaption>
-                  {latestReady.parentId ? '上一版最终效果' : '参考图'}
+                  {latestReady.parentId ? t('studio.prevFinal') : t('studio.refImage')}
                 </figcaption>
               </figure>
               <figure>
-                <img src={latestReady.imageUrl} alt="当前最终" />
-                <figcaption>我家 · {latestReady.roomName}</figcaption>
+                <img src={latestReady.imageUrl} alt={t('studio.finalEffect')} />
+                <figcaption>
+                  {t('studio.myHome')} · {latestReady.roomName}
+                </figcaption>
               </figure>
             </div>
             <div className="stack" style={{ marginTop: 12 }}>
@@ -488,7 +492,7 @@ export function StudioPage() {
                 onClick={() => setLibraryOpen(true)}
               >
                 <Library size={16} />
-                不喜欢？去素材库换一张喜欢的图
+                {t('studio.openLibrary')}
               </button>
               <button
                 className="btn btn-accent btn-block"
@@ -496,13 +500,13 @@ export function StudioPage() {
                 onClick={() => setDialogOpen(true)}
               >
                 <MessageSquare size={16} />
-                打开对话：接着当前效果微调
+                {t('studio.openChat')}
               </button>
             </div>
           </section>
 
           <section className="panel chat-panel">
-            <strong>快捷修改（基于当前最终效果）</strong>
+            <strong>{t('studio.quickRevise')}</strong>
             <div className="revise-row" style={{ marginTop: 10 }}>
               {REVISE_CHIPS.map((chip) => (
                 <button
@@ -519,7 +523,7 @@ export function StudioPage() {
             <div className="chat-compose" style={{ marginTop: 10 }}>
               <input
                 className="field"
-                placeholder="告诉我哪里不对，我帮你改"
+                placeholder={t('studio.chatPlaceholder')}
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => {
@@ -530,32 +534,32 @@ export function StudioPage() {
                 className="btn btn-primary send-btn"
                 onClick={() => void sendChat()}
                 disabled={!input.trim() || busy}
-                aria-label="发送"
+                aria-label="send"
               >
                 <Send size={18} />
               </button>
             </div>
             <div className="stack" style={{ marginTop: 10 }}>
               <button
-                className="btn btn-ghost btn-block"
+                className="btn btn-primary btn-block"
                 onClick={() => {
                   setActiveIfNeeded()
                   navigate('/renders')
                 }}
               >
-                满意了 · 下载这张最终效果图
+                {t('studio.toPart3Download')}
               </button>
               <button
-                className="btn btn-ghost btn-block"
+                className="btn btn-accent btn-block"
                 onClick={() => navigate(`/materials/${latestReady.id}`)}
               >
-                接着用这张效果 · 生成用料表
+                {t('studio.toPart3Materials')}
               </button>
               <button
                 className="btn btn-ghost btn-block"
                 onClick={() => setShowPart1Form((v) => !v)}
               >
-                {showPart1Form ? '收起第一部分表单' : '重新配置第一部分需求再出图'}
+                {showPart1Form ? t('studio.collapseForm') : t('studio.reconfig')}
               </button>
             </div>
             <div ref={chatEnd} />
@@ -585,7 +589,7 @@ export function StudioPage() {
       {busy && (
         <section className="panel" style={{ padding: 12, marginBottom: 12 }}>
           <p style={{ margin: 0 }}>
-            {pipelineLabel || '处理中…'} {renderProgress}%
+            {pipelineLabel || t('studio.processing')} {renderProgress}%
           </p>
           <div className="mini-meter">
             <div style={{ width: `${renderProgress}%` }} />

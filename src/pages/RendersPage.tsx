@@ -5,6 +5,7 @@ import { FlowContinuity } from '../components/FlowContinuity'
 import { StepRail } from '../components/StepRail'
 import { EXAMPLE_RENDERS } from '../data/exampleRenders'
 import { useProject } from '../context/ProjectContext'
+import { useLocale } from '../i18n/LocaleContext'
 import { downloadImage } from '../lib/download'
 import { opLabel } from '../lib/xianggong'
 import type { RenderResult } from '../types'
@@ -12,6 +13,7 @@ import type { RenderResult } from '../types'
 export function RendersPage() {
   const navigate = useNavigate()
   const { project, setStep, setActiveRender, addRender } = useProject()
+  const { t } = useLocale()
   const [downloading, setDownloading] = useState(false)
 
   useEffect(() => {
@@ -47,11 +49,11 @@ export function RendersPage() {
     if (!render.imageUrl || downloading) return
     setDownloading(true)
     try {
-      const safe = `${render.roomName}-${render.preview.styleLabel ?? '效果图'}`.replace(
+      const safe = `${render.roomName}-${render.preview.styleLabel ?? 'effect'}`.replace(
         /[^\w\u4e00-\u9fa5-]+/g,
         '_',
       )
-      await downloadImage(render.imageUrl, `宅境-${safe}.jpg`)
+      await downloadImage(render.imageUrl, `zhaijing-${safe}.jpg`)
     } finally {
       setDownloading(false)
     }
@@ -59,22 +61,22 @@ export function RendersPage() {
 
   return (
     <main className="page">
-      <StepRail step="renders" phase="part2" />
+      <StepRail step="renders" phase="part3" />
       <button className="back-link" onClick={() => navigate('/studio')}>
-        <ArrowLeft size={16} /> 返回改图（上一步）
+        <ArrowLeft size={16} /> {t('part3.back')}
       </button>
       <p className="brand muted" style={{ marginBottom: 6 }}>
-        宅境 · 效果图库
+        {t('part3.brand')}
       </p>
-      <h1 className="h2">接着最终效果下载 / 选料</h1>
+      <h1 className="h2">{t('part3.title')}</h1>
       <p className="lead" style={{ marginBottom: 14 }}>
-        默认使用你改到满意的最新成图；下载或生成用料表都接这一版。
+        {t('part3.lead')}
       </p>
       {active?.imageUrl && (
         <FlowContinuity
-          partLabel="第二部分 · 收尾"
-          title="当前最终效果"
-          baselineLabel="将下载 / 选料的这一版"
+          partLabel={t('part3.continuityPart')}
+          title={t('part3.continuityTitle')}
+          baselineLabel={t('part3.continuityBaseline')}
           baselineImage={active.imageUrl}
         />
       )}
@@ -82,14 +84,14 @@ export function RendersPage() {
       {project.renders.length === 0 ? (
         <section className="panel empty" style={{ padding: 20 }}>
           <p className="lead" style={{ textAlign: 'center' }}>
-            还没有你的效果图
+            {t('part3.empty')}
           </p>
           <button
             className="btn btn-primary btn-block"
             style={{ marginTop: 12 }}
             onClick={() => navigate('/studio')}
           >
-            去 AI 工作室生成
+            {t('part3.goStudio')}
           </button>
           <button
             className="btn btn-ghost btn-block"
@@ -97,7 +99,7 @@ export function RendersPage() {
             onClick={loadExamples}
           >
             <Sparkles size={16} />
-            加载实例空间效果图
+            {t('part3.loadExamples')}
           </button>
           <div className="example-preview">
             {Object.values(EXAMPLE_RENDERS)
@@ -197,6 +199,11 @@ export function RendersPage() {
           display: flex;
           gap: 8px;
         }
+        .part3-choice {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 8px;
+        }
         .render-grid {
           display: grid;
           grid-template-columns: repeat(3, 1fr);
@@ -278,6 +285,7 @@ function RenderHero({
   onDownload: () => void
   onMaterials: () => void
 }) {
+  const { t } = useLocale()
   const ready = render.status === 'ready' && !!render.imageUrl
   return (
     <section className="panel render-hero">
@@ -297,7 +305,7 @@ function RenderHero({
           <p className="render-meta">
             {ready
               ? `${opLabel(render.pipeline ?? 'depth_render')} · ${render.preview.mood} · ${render.preview.styleLabel ?? render.prompt}`
-              : '生成中…'}
+              : t('part3.generating')}
           </p>
           {render.preview.furnishings.length > 0 && ready && (
             <div className="furnish">
@@ -311,36 +319,36 @@ function RenderHero({
       {render.referenceUrl && render.imageUrl && ready && (
         <div className="hero-compare">
           <figure>
-            <img src={render.referenceUrl} alt="参考/修改前" />
-            <figcaption>{render.parentId ? '修改前' : '参考图'}</figcaption>
+            <img src={render.referenceUrl} alt={t('part3.before')} />
+            <figcaption>{render.parentId ? t('part3.before') : t('part3.ref')}</figcaption>
           </figure>
           <figure>
-            <img src={render.imageUrl} alt="我家效果" />
-            <figcaption>我家效果</figcaption>
+            <img src={render.imageUrl} alt={t('part3.result')} />
+            <figcaption>{t('part3.result')}</figcaption>
           </figure>
         </div>
       )}
       <div className="render-actions">
-        <div className="render-actions-row">
+        <div className="part3-choice">
           <button
-            className="btn btn-primary grow"
+            className="btn btn-primary"
             disabled={!ready || downloading}
             onClick={onDownload}
           >
             <Download size={16} />
-            {downloading ? '下载中…' : '下载效果图'}
+            {downloading ? t('part3.downloading') : t('part3.download')}
           </button>
-          <button className="btn btn-ghost grow" onClick={() => window.print()}>
-            分享预览
+          <button
+            className="btn btn-accent"
+            disabled={!ready}
+            onClick={onMaterials}
+          >
+            <ClipboardList size={16} />
+            {t('part3.materials')}
           </button>
         </div>
-        <button
-          className="btn btn-accent btn-block"
-          disabled={!ready}
-          onClick={onMaterials}
-        >
-          <ClipboardList size={16} />
-          进入选料区 · 生成用料表
+        <button className="btn btn-ghost btn-block" onClick={() => window.print()}>
+          {t('part3.share')}
         </button>
       </div>
     </section>

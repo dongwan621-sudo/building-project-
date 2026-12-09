@@ -7,29 +7,37 @@ import {
   MessageSquare,
   ScanLine,
 } from 'lucide-react'
+import { LanguagePicker } from './LanguagePicker'
 import { useProject } from '../context/ProjectContext'
-
-const NAV = [
-  { to: '/', label: '首页', icon: Home, step: 'home' },
-  { to: '/scan', label: '扫房', icon: ScanLine, step: 'scan' },
-  { to: '/floorplan', label: '平面', icon: LayoutGrid, step: 'floorplan' },
-  { to: '/space', label: '三维', icon: Box, step: 'space3d' },
-  { to: '/studio', label: '效果', icon: MessageSquare, step: 'studio' },
-] as const
+import { useLocale } from '../i18n/LocaleContext'
 
 export function Layout() {
   const { pathname } = useLocation()
   const { project } = useProject()
+  const { t, languageChosen } = useLocale()
   const hideNav =
     pathname === '/' ||
     pathname.startsWith('/renders') ||
     pathname.startsWith('/materials')
 
+  const NAV = [
+    { to: '/', label: t('nav.home'), icon: Home, step: 'home' },
+    { to: '/scan', label: t('nav.scan'), icon: ScanLine, step: 'scan' },
+    { to: '/floorplan', label: t('nav.floorplan'), icon: LayoutGrid, step: 'floorplan' },
+    { to: '/space', label: t('nav.space'), icon: Box, step: 'space3d' },
+    { to: '/studio', label: t('nav.studio'), icon: MessageSquare, step: 'studio' },
+  ] as const
+
   return (
     <div className={`app-shell ${hideNav ? 'no-nav' : ''}`}>
+      {languageChosen && pathname !== '/' && (
+        <div className="lang-bar">
+          <LanguagePicker mode="compact" />
+        </div>
+      )}
       <Outlet />
       {!hideNav && (
-        <nav className="bottom-nav" aria-label="主导航">
+        <nav className="bottom-nav" aria-label="main">
           {NAV.map((item) => {
             const Icon = item.icon
             const needsScan =
@@ -53,12 +61,21 @@ export function Layout() {
         </nav>
       )}
       {pathname.startsWith('/studio') && (
-        <NavLink to="/renders" className="floating-gallery" aria-label="效果图库">
+        <NavLink to="/renders" className="floating-gallery" aria-label={t('nav.gallery')}>
           <Image size={18} />
           <span>{project.renders.length}</span>
         </NavLink>
       )}
       <style>{`
+        .lang-bar {
+          position: sticky;
+          top: 0;
+          z-index: 40;
+          display: flex;
+          justify-content: flex-end;
+          padding: 10px 18px 0;
+          background: linear-gradient(180deg, rgba(231,225,213,.92), transparent);
+        }
         .floating-gallery {
           position: fixed;
           right: max(16px, calc(50% - 224px));

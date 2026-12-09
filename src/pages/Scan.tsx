@@ -4,11 +4,13 @@ import { Camera, CheckCircle2, Loader2, Ruler } from 'lucide-react'
 import { StepRail } from '../components/StepRail'
 import { SCAN_ROOMS } from '../data/renderForm'
 import { useProject } from '../context/ProjectContext'
+import { useLocale } from '../i18n/LocaleContext'
 import { generateFloorPlanFromScan, simulateScan } from '../lib/mockAi'
 
 export function Scan() {
   const navigate = useNavigate()
   const { project, setStep, setScanProgress, completeScan } = useProject()
+  const { t } = useLocale()
   const [phase, setPhase] = useState<'idle' | 'scanning' | 'building' | 'done'>(
     project.scanComplete ? 'done' : 'idle',
   )
@@ -50,27 +52,26 @@ export function Scan() {
 
   return (
     <main className="page">
-      <StepRail step="scan" />
+      <StepRail step="scan" phase="part1" />
       <p className="brand muted" style={{ marginBottom: 6 }}>
-        宅境 · 整屋扫房
+        {t('scan.brand')}
       </p>
-      <h1 className="h2">对着改造空间整屋拍照扫描</h1>
+      <h1 className="h2">{t('scan.title')}</h1>
       <p className="lead" style={{ marginBottom: 14 }}>
-        需覆盖完整户型各房间墙体与地面，才能生成完整 CAD 平面图与三维空间；尺寸精度目标约
-        90%。
+        {t('scan.lead')}
       </p>
 
       <section className="panel tip-card">
         <div className="row space-between">
-          <strong>扫描要求</strong>
+          <strong>{t('scan.reqTitle')}</strong>
           <span className="chip">
-            <Ruler size={14} /> 精度 ≥ 90%
+            <Ruler size={14} /> {t('scan.accuracy')}
           </span>
         </div>
         <ul className="tip-list">
-          <li>沿每个房间缓慢环拍，补拍门洞、转角与落地窗</li>
-          <li>不要只扫局部改造面，需整屋覆盖才能出完整平面</li>
-          <li>系统重建墙体净空后，自动标注毫米级尺寸</li>
+          <li>{t('scan.tip1')}</li>
+          <li>{t('scan.tip2')}</li>
+          <li>{t('scan.tip3')}</li>
         </ul>
       </section>
 
@@ -87,19 +88,23 @@ export function Scan() {
             {phase === 'done' && <CheckCircle2 size={36} />}
           </div>
           <p className="scan-status">
-            {phase === 'idle' && '准备整屋扫描'}
+            {phase === 'idle' && t('scan.start')}
             {phase === 'scanning' &&
-              `整屋点云重建 ${project.scanProgress}% · 精度约 ${accuracy}%`}
-            {phase === 'building' && '生成完整 CAD 平面图与尺寸…'}
-            {phase === 'done' && `完整平面已生成 · 尺寸精度约 ${accuracy}%`}
+              `${t('scan.scanning')} ${project.scanProgress}% · ${accuracy}%`}
+            {phase === 'building' && t('scan.building')}
+            {phase === 'done' && `${t('scan.done')} · ${accuracy}%`}
           </p>
         </div>
         <div className="scan-meter">
           <div style={{ width: `${project.scanProgress}%` }} />
         </div>
         <div className="acc-row">
-          <span>覆盖房间 {covered}/{SCAN_ROOMS.length}</span>
-          <span>尺寸精度约 {accuracy}%</span>
+          <span>
+            {t('scan.covered')} {covered}/{SCAN_ROOMS.length}
+          </span>
+          <span>
+            {accuracy}%
+          </span>
         </div>
       </div>
 
@@ -118,7 +123,7 @@ export function Scan() {
             onClick={startScan}
             disabled={phase === 'scanning' || phase === 'building'}
           >
-            {phase === 'idle' ? '开始整屋扫描' : '处理中…'}
+            {phase === 'idle' ? t('scan.start') : t('studio.processing')}
           </button>
         ) : (
           <>
@@ -126,19 +131,16 @@ export function Scan() {
               className="btn btn-accent btn-block"
               onClick={() => navigate('/floorplan')}
             >
-              查看完整 CAD 平面图
+              {t('scan.nextCad')}
             </button>
             <button
               className="btn btn-ghost btn-block"
               onClick={() => navigate('/space')}
             >
-              查看三维空间图
+              {t('nav.space')}
             </button>
           </>
         )}
-        <p className="muted" style={{ textAlign: 'center' }}>
-          演示模式：模拟整屋扫描与约 90% 尺寸精度重建
-        </p>
       </div>
 
       <style>{`
