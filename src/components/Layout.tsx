@@ -29,43 +29,46 @@ export function Layout() {
   ] as const
 
   return (
-    <div className={`app-shell ${hideNav ? 'no-nav' : ''}`}>
-      {languageChosen && pathname !== '/' && (
-        <div className="lang-bar">
-          <LanguagePicker mode="compact" />
-        </div>
-      )}
-      <Outlet />
-      {!hideNav && (
-        <nav className="bottom-nav" aria-label="main">
-          {NAV.map((item) => {
-            const Icon = item.icon
-            const needsScan =
-              item.step !== 'home' &&
-              item.step !== 'scan' &&
-              !project.scanComplete
-            return (
-              <NavLink
-                key={item.to}
-                to={needsScan ? '/scan' : item.to}
-                className={({ isActive }) =>
-                  `nav-item ${isActive ? 'active' : ''}`
-                }
-                end={item.to === '/'}
-              >
-                <Icon strokeWidth={1.8} />
-                <span>{item.label}</span>
-              </NavLink>
-            )
-          })}
-        </nav>
-      )}
-      {pathname.startsWith('/studio') && (
-        <NavLink to="/renders" className="floating-gallery" aria-label={t('nav.gallery')}>
-          <Image size={18} />
-          <span>{project.renders.length}</span>
-        </NavLink>
-      )}
+    <>
+      <div id="phone-root" className={`app-shell ${hideNav ? 'no-nav' : ''}`}>
+        {languageChosen && pathname !== '/' && (
+          <div className="lang-bar">
+            <LanguagePicker mode="compact" />
+          </div>
+        )}
+        <Outlet />
+        {!hideNav && (
+          <nav className="bottom-nav" aria-label="main">
+            {NAV.map((item) => {
+              const Icon = item.icon
+              const needsScan =
+                item.step !== 'home' &&
+                item.step !== 'scan' &&
+                !project.scanComplete
+              return (
+                <NavLink
+                  key={item.to}
+                  to={needsScan ? '/scan' : item.to}
+                  className={({ isActive }) =>
+                    `nav-item ${isActive ? 'active' : ''}`
+                  }
+                  end={item.to === '/'}
+                >
+                  <Icon strokeWidth={1.8} />
+                  <span>{item.label}</span>
+                </NavLink>
+              )
+            })}
+          </nav>
+        )}
+        {pathname.startsWith('/studio') && (
+          <NavLink to="/renders" className="floating-gallery" aria-label={t('nav.gallery')}>
+            <Image size={18} />
+            <span>{project.renders.length}</span>
+          </NavLink>
+        )}
+      </div>
+      <p className="phone-only-hint">手机版预览 · Mobile only</p>
       <style>{`
         .lang-bar {
           position: sticky;
@@ -73,13 +76,14 @@ export function Layout() {
           z-index: 40;
           display: flex;
           justify-content: flex-end;
-          padding: 10px 18px 0;
-          background: linear-gradient(180deg, rgba(231,225,213,.92), transparent);
+          flex-shrink: 0;
+          padding: 10px 16px 0;
+          background: linear-gradient(180deg, rgba(235,230,220,.96), transparent);
         }
         .floating-gallery {
-          position: fixed;
-          right: max(16px, calc(50% - 224px));
-          bottom: calc(var(--nav-h) + var(--safe-b) + 16px);
+          position: absolute;
+          right: 14px;
+          bottom: calc(var(--nav-h) + var(--safe-b) + 14px);
           z-index: 45;
           display: inline-flex;
           align-items: center;
@@ -93,6 +97,6 @@ export function Layout() {
           font-weight: 600;
         }
       `}</style>
-    </div>
+    </>
   )
 }

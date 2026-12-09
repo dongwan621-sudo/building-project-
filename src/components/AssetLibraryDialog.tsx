@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Search, Upload, X } from 'lucide-react'
+import { PhonePortal } from './PhonePortal'
 import {
   LIBRARY_FILTERS,
   searchAssets,
@@ -37,6 +38,7 @@ export function AssetLibraryDialog({
   if (!open) return null
 
   return (
+    <PhonePortal>
     <div className="lib-root" role="dialog" aria-modal="true" aria-label="素材库">
       <button className="lib-backdrop" aria-label="关闭" onClick={onClose} />
       <div className="lib-sheet">
@@ -137,7 +139,7 @@ export function AssetLibraryDialog({
 
       <style>{`
         .lib-root {
-          position: fixed; inset: 0; z-index: 85;
+          position: absolute; inset: 0; z-index: 85;
           display: grid; place-items: end center;
         }
         .lib-backdrop {
@@ -146,8 +148,9 @@ export function AssetLibraryDialog({
         }
         .lib-sheet {
           position: relative;
-          width: min(480px, 100%);
-          max-height: min(92dvh, 900px);
+          width: 100%;
+          max-width: 100%;
+          max-height: 92%;
           background: color-mix(in srgb, var(--paper-2) 94%, white);
           border-radius: 22px 22px 0 0;
           box-shadow: 0 -12px 40px rgba(26,28,25,.2);
@@ -243,5 +246,6 @@ export function AssetLibraryDialog({
         }
       `}</style>
     </div>
+    </PhonePortal>
   )
 }

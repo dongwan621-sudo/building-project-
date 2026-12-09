@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ImagePlus, Library, Send, X } from 'lucide-react'
+import { PhonePortal } from './PhonePortal'
 import { REVISE_CHIPS, detectReviseOp, opLabel, type PipelineOp } from '../lib/xianggong'
 import type { ChatMessage, RenderResult, StyleReference } from '../types'
 
@@ -75,6 +76,7 @@ export function EditDialog({
     null
 
   return (
+    <PhonePortal>
     <div className="edit-dialog-root" role="dialog" aria-modal="true" aria-label="AI 修改对话框">
       <button className="edit-dialog-backdrop" aria-label="关闭" onClick={onClose} />
       <div className="edit-dialog-sheet">
@@ -233,7 +235,7 @@ export function EditDialog({
 
       <style>{`
         .edit-dialog-root {
-          position: fixed;
+          position: absolute;
           inset: 0;
           z-index: 80;
           display: grid;
@@ -248,8 +250,9 @@ export function EditDialog({
         }
         .edit-dialog-sheet {
           position: relative;
-          width: min(480px, 100%);
-          max-height: min(92dvh, 860px);
+          width: 100%;
+          max-width: 100%;
+          max-height: 92%;
           background: color-mix(in srgb, var(--paper-2) 94%, white);
           border-radius: 22px 22px 0 0;
           box-shadow: 0 -12px 40px rgba(26,28,25,.2);
@@ -425,6 +428,7 @@ export function EditDialog({
         .edit-send { width: 48px; padding: 0; flex-shrink: 0; }
       `}</style>
     </div>
+    </PhonePortal>
   )
 }
 
