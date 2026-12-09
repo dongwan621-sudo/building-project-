@@ -1,13 +1,14 @@
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, Download } from 'lucide-react'
+import { ArrowLeft, Download, Sparkles } from 'lucide-react'
 import { StepRail } from '../components/StepRail'
+import { EXAMPLE_RENDERS } from '../data/exampleRenders'
 import { useProject } from '../context/ProjectContext'
 import type { RenderResult } from '../types'
 
 export function RendersPage() {
   const navigate = useNavigate()
-  const { project, setStep, setActiveRender } = useProject()
+  const { project, setStep, setActiveRender, addRender } = useProject()
 
   useEffect(() => {
     setStep('renders')
@@ -16,6 +17,27 @@ export function RendersPage() {
   const active =
     project.renders.find((r) => r.id === project.activeRenderId) ??
     project.renders[0]
+
+  function loadExamples() {
+    const samples: RenderResult[] = Object.values(EXAMPLE_RENDERS).map((ex, i) => ({
+      id: `rd-example-${i}`,
+      title: ex.label,
+      roomId: `sample-${ex.roomType}`,
+      roomName: ex.label.split(' · ')[0],
+      prompt: `示例效果：${ex.label}`,
+      styleIds: [],
+      imageUrl: ex.src,
+      preview: {
+        palette: ['#E8DFD0', '#8B7355', '#2C2A26'],
+        mood: '示例空间光影',
+        furnishings: ['软装陈设'],
+        styleLabel: ex.label,
+      },
+      status: 'ready',
+      createdAt: Date.now() - i * 1000,
+    }))
+    samples.forEach((r) => addRender(r))
+  }
 
   return (
     <main className="page">
@@ -28,19 +50,39 @@ export function RendersPage() {
       </p>
       <h1 className="h2">三维空间效果图</h1>
       <p className="lead" style={{ marginBottom: 14 }}>
-        基于扫描户型与 AI 对话生成的空间效果预览（演示为风格化视觉稿）。
+        基于扫描户型与 AI 对话生成的空间效果预览。
       </p>
 
       {project.renders.length === 0 ? (
-        <section className="panel empty" style={{ padding: 24, textAlign: 'center' }}>
-          <p className="lead">还没有效果图</p>
+        <section className="panel empty" style={{ padding: 20 }}>
+          <p className="lead" style={{ textAlign: 'center' }}>
+            还没有你的效果图
+          </p>
           <button
-            className="btn btn-primary"
+            className="btn btn-primary btn-block"
             style={{ marginTop: 12 }}
             onClick={() => navigate('/studio')}
           >
             去 AI 工作室生成
           </button>
+          <button
+            className="btn btn-ghost btn-block"
+            style={{ marginTop: 8 }}
+            onClick={loadExamples}
+          >
+            <Sparkles size={16} />
+            加载实例空间效果图
+          </button>
+          <div className="example-preview">
+            {Object.values(EXAMPLE_RENDERS)
+              .slice(0, 3)
+              .map((ex) => (
+                <figure key={ex.src}>
+                  <img src={ex.src} alt={ex.label} />
+                  <figcaption>{ex.label}</figcaption>
+                </figure>
+              ))}
+          </div>
         </section>
       ) : (
         <>
@@ -71,17 +113,27 @@ export function RendersPage() {
         .render-visual {
           position: relative;
           min-height: 260px;
-          display: grid;
-          place-items: end start;
-          padding: 18px;
           color: #f7f3ea;
+          background: #2a2a28;
         }
-        .render-visual h3 {
+        .render-visual img {
+          width: 100%;
+          height: 280px;
+          object-fit: cover;
+          display: block;
+        }
+        .render-caption {
+          position: absolute;
+          left: 0; right: 0; bottom: 0;
+          padding: 18px;
+          background: linear-gradient(180deg, transparent, rgba(26,28,25,.72));
+        }
+        .render-caption h3 {
           margin: 0 0 6px;
           font-family: var(--font-display);
-          font-size: 1.4rem;
+          font-size: 1.35rem;
         }
-        .render-meta { margin: 0; font-size: .86rem; opacity: .9; max-width: 90%; }
+        .render-meta { margin: 0; font-size: .86rem; opacity: .92; max-width: 95%; }
         .furnish {
           display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px;
         }
@@ -108,8 +160,33 @@ export function RendersPage() {
           display: block; padding: 6px 8px; font-size: .75rem;
         }
         .swatch {
-          height: 72px;
+          height: 78px;
           width: 100%;
+          object-fit: cover;
+          display: block;
+          background: #d8d2c4;
+        }
+        .example-preview {
+          display: grid;
+          grid-template-columns: 1fr;
+          gap: 10px;
+          margin-top: 16px;
+        }
+        .example-preview figure {
+          margin: 0;
+          border-radius: 12px;
+          overflow: hidden;
+          border: 1px solid var(--line);
+        }
+        .example-preview img {
+          width: 100%;
+          height: 140px;
+          object-fit: cover;
+        }
+        .example-preview figcaption {
+          padding: 8px 10px;
+          font-size: .82rem;
+          color: var(--ink-soft);
         }
       `}</style>
     </main>
@@ -117,6 +194,9 @@ export function RendersPage() {
 }
 
 function RenderSwatch({ render }: { render: RenderResult }) {
+  if (render.imageUrl && render.status === 'ready') {
+    return <img className="swatch" src={render.imageUrl} alt={render.title} />
+  }
   const [a, b, c] = render.preview.palette
   return (
     <div
@@ -133,27 +213,27 @@ function RenderSwatch({ render }: { render: RenderResult }) {
 }
 
 function RenderHero({ render }: { render: RenderResult }) {
-  const [a, b, c] = render.preview.palette
   return (
     <section className="panel render-hero">
-      <div
-        className="render-visual"
-        style={{
-          background: `
-            linear-gradient(180deg, rgba(26,28,25,.15), rgba(26,28,25,.55)),
-            radial-gradient(circle at 70% 30%, ${a}cc, transparent 40%),
-            linear-gradient(135deg, ${b}, ${c})
-          `,
-        }}
-      >
-        <div>
+      <div className="render-visual">
+        {render.imageUrl && render.status === 'ready' ? (
+          <img src={render.imageUrl} alt={render.title} />
+        ) : (
+          <div
+            style={{
+              minHeight: 260,
+              background: `linear-gradient(135deg, ${render.preview.palette.join(',')})`,
+            }}
+          />
+        )}
+        <div className="render-caption">
           <h3>{render.title}</h3>
           <p className="render-meta">
             {render.status === 'ready'
-              ? `${render.preview.mood} · ${render.prompt}`
+              ? `${render.preview.mood} · ${render.preview.styleLabel ?? render.prompt}`
               : '生成中…'}
           </p>
-          {render.preview.furnishings.length > 0 && (
+          {render.preview.furnishings.length > 0 && render.status === 'ready' && (
             <div className="furnish">
               {render.preview.furnishings.map((f) => (
                 <span key={f}>{f}</span>

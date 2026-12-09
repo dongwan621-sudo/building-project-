@@ -162,8 +162,9 @@ export function StudioPage() {
       addMessage({
         id: `m-${Date.now()}`,
         role: 'assistant',
-        content: `「${selected.name}」效果图已生成，可在效果图库查看，或继续调整风格。`,
+        content: `「${selected.name}」效果图已生成${result.preview.styleLabel ? `（${result.preview.styleLabel}）` : ''}，可在效果图库查看，或继续调整风格。`,
         createdAt: Date.now(),
+        attachments: result.imageUrl ? [result.imageUrl] : undefined,
       })
     } finally {
       setBusy(false)
@@ -371,7 +372,8 @@ export function StudioPage() {
           border-bottom-left-radius: 4px;
         }
         .bubble-img {
-          margin-top: 8px; border-radius: 8px; max-height: 120px; object-fit: cover;
+          margin-top: 8px; border-radius: 8px; width: 100%;
+          max-height: 180px; object-fit: cover;
         }
         .chat-compose { display: flex; gap: 8px; }
         .send-btn { width: 48px; padding: 0; flex-shrink: 0; }

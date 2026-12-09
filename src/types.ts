@@ -79,7 +79,8 @@ export interface RenderResult {
   roomName: string
   prompt: string
   styleIds: string[]
-  /** CSS gradient / pattern placeholder representing AI render */
+  /** 示例/生成得到的空间效果图地址 */
+  imageUrl?: string
   preview: RenderPreview
   status: 'queued' | 'generating' | 'ready' | 'failed'
   createdAt: number
@@ -89,6 +90,7 @@ export interface RenderPreview {
   palette: [string, string, string]
   mood: string
   furnishings: string[]
+  styleLabel?: string
 }
 
 export interface ProjectState {

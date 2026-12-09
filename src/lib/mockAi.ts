@@ -1,4 +1,5 @@
 import { DEMO_FLOOR_PLAN, STYLE_PRESETS } from '../data/demoFloorPlan'
+import { pickExampleRender } from '../data/exampleRenders'
 import type {
   ChatMessage,
   FloorPlan,
@@ -59,6 +60,11 @@ export function buildRenderPreview(
   prompt: string,
 ): RenderPreview {
   const palette = pickPalette(refs)
+  const example = pickExampleRender({
+    roomType,
+    prompt,
+    styleTags: refs.flatMap((r) => r.tags),
+  })
   const mood =
     /暗|轻奢|黑/.test(prompt)
       ? '暖暗氛围光'
@@ -69,6 +75,7 @@ export function buildRenderPreview(
     palette,
     mood,
     furnishings: furnishingsForRoom(roomType),
+    styleLabel: example.label,
   }
 }
 
@@ -87,6 +94,11 @@ export async function createRender(params: {
   styleRefs: StyleReference[]
 }): Promise<RenderResult> {
   await delay(600)
+  const example = pickExampleRender({
+    roomType: params.roomType,
+    prompt: params.prompt,
+    styleTags: params.styleRefs.flatMap((r) => r.tags),
+  })
   return {
     id: `rd-${Date.now()}`,
     title: `${params.roomName}效果图`,
@@ -94,6 +106,7 @@ export async function createRender(params: {
     roomName: params.roomName,
     prompt: params.prompt,
     styleIds: params.styleRefs.map((s) => s.id),
+    imageUrl: example.src,
     preview: buildRenderPreview(params.roomType, params.styleRefs, params.prompt),
     status: 'ready',
     createdAt: Date.now(),
