@@ -1,83 +1,125 @@
 import { useEffect, useState } from 'react'
-import { ArrowRight, ShoppingBag, Sofa, Sparkles } from 'lucide-react'
+import {
+  ArrowRight,
+  Download,
+  ShoppingBag,
+  Sofa,
+  Sparkles,
+} from 'lucide-react'
 
 interface Props {
   roomName: string
   conceptUrl: string
   conceptName: string
   effectUrl: string
-  onReplaceSofa: () => void
-  onFindMerchants: () => void
+  /** review = 概念出图后；final = 替换确认后的最终效果 */
+  stage?: 'review' | 'final'
+  replacedLabel?: string | null
+  onReplaceItem: () => void
+  onFindProducts: () => void
+  onSave: () => void
   onBackToConfig: () => void
 }
 
-/** 概念图 → 效果图的展示过程，再引导换沙发 / 找商家 */
+/** 效果展示过程：对照揭示 → 换单品 / 保存 / 进产品区找材料商家 */
 export function EffectShowcase({
   roomName,
   conceptUrl,
   conceptName,
   effectUrl,
-  onReplaceSofa,
-  onFindMerchants,
+  stage = 'review',
+  replacedLabel,
+  onReplaceItem,
+  onFindProducts,
+  onSave,
   onBackToConfig,
 }: Props) {
   const [reveal, setReveal] = useState(0)
+  const isFinal = stage === 'final'
 
   useEffect(() => {
     setReveal(0)
-    const t1 = window.setTimeout(() => setReveal(1), 280)
-    const t2 = window.setTimeout(() => setReveal(2), 900)
-    const t3 = window.setTimeout(() => setReveal(3), 1500)
+    const t1 = window.setTimeout(() => setReveal(1), 220)
+    const t2 = window.setTimeout(() => setReveal(2), 700)
+    const t3 = window.setTimeout(() => setReveal(3), 1200)
     return () => {
       window.clearTimeout(t1)
       window.clearTimeout(t2)
       window.clearTimeout(t3)
     }
-  }, [effectUrl])
+  }, [effectUrl, stage])
 
   return (
     <section className="panel showcase">
-      <p className="kicker">效果展示</p>
+      <p className="kicker">{isFinal ? '最终效果' : '效果展示'}</p>
       <h2 className="h2" style={{ margin: '4px 0 8px', fontSize: '1.15rem' }}>
-        「{roomName}」已按概念图生成效果
+        {isFinal
+          ? `「${roomName}」最终效果已生成`
+          : `「${roomName}」已按概念图生成效果`}
       </h2>
       <p className="muted" style={{ margin: '0 0 14px', fontSize: '.85rem' }}>
-        先对照概念与成图；若不喜欢其中的沙发，可上传喜欢的款式更换，再按产品找商家购买。
+        {isFinal
+          ? replacedLabel
+            ? `已按你选定的「${replacedLabel}」完成替换。可先保存效果图，或进入产品区查找相关材料与商家。`
+            : '可先保存效果图，或进入产品区查找相关材料与商家。'
+          : '先对照概念与成图；若不喜欢沙发或地毯，可点选后进入搜索区拍照/上网查找替换。'}
       </p>
 
-      <div className={`compare ${reveal >= 1 ? 'in' : ''}`}>
-        <figure>
-          <img src={conceptUrl} alt={conceptName} />
-          <figcaption>概念图</figcaption>
-        </figure>
-        <div className={`arrow ${reveal >= 2 ? 'in' : ''}`}>
-          <ArrowRight size={18} />
+      {!isFinal && (
+        <div className={`compare ${reveal >= 1 ? 'in' : ''}`}>
+          <figure>
+            <img src={conceptUrl} alt={conceptName} />
+            <figcaption>概念图</figcaption>
+          </figure>
+          <div className={`arrow ${reveal >= 2 ? 'in' : ''}`}>
+            <ArrowRight size={18} />
+          </div>
+          <figure className={`effect ${reveal >= 2 ? 'in' : ''}`}>
+            <img src={effectUrl} alt="生成效果" />
+            <figcaption>生成效果图</figcaption>
+          </figure>
         </div>
-        <figure className={`effect ${reveal >= 2 ? 'in' : ''}`}>
-          <img src={effectUrl} alt="生成效果" />
-          <figcaption>生成效果图</figcaption>
-        </figure>
-      </div>
+      )}
 
-      <div className={`hero ${reveal >= 3 ? 'in' : ''}`}>
-        <img src={effectUrl} alt="最终效果" />
+      <div className={`hero ${reveal >= (isFinal ? 1 : 3) ? 'in' : ''}`}>
+        <img src={effectUrl} alt="效果图" />
         <span>
-          <Sparkles size={14} /> 三维空间锁定 · 概念迁移完成
+          <Sparkles size={14} />{' '}
+          {isFinal ? '最终效果 · 可保存或找产品' : '三维空间锁定 · 概念迁移完成'}
         </span>
       </div>
 
-      <div className={`actions ${reveal >= 3 ? 'in' : ''}`}>
-        <button type="button" className="btn btn-accent btn-block" onClick={onReplaceSofa}>
-          <Sofa size={16} />
-          不喜欢沙发？上传喜欢的沙发更换
-        </button>
-        <button type="button" className="btn btn-primary btn-block" onClick={onFindMerchants}>
-          <ShoppingBag size={16} />
-          按效果产品找商家购买（如沙发）
-        </button>
-        <button type="button" className="btn btn-ghost btn-block" onClick={onBackToConfig}>
-          返回上一步 · 重新选概念图
-        </button>
+      <div className={`under-actions ${reveal >= (isFinal ? 2 : 3) ? 'in' : ''}`}>
+        {isFinal ? (
+          <>
+            <button type="button" className="btn btn-accent btn-block" onClick={onSave}>
+              <Download size={16} />
+              保存效果图
+            </button>
+            <button type="button" className="btn btn-primary btn-block" onClick={onFindProducts}>
+              <ShoppingBag size={16} />
+              进入产品区 · 找相关材料与商家
+            </button>
+            <button type="button" className="btn btn-ghost btn-block" onClick={onReplaceItem}>
+              <Sofa size={16} />
+              再换一件（沙发 / 地毯）
+            </button>
+          </>
+        ) : (
+          <>
+            <button type="button" className="btn btn-accent btn-block" onClick={onReplaceItem}>
+              <Sofa size={16} />
+              不喜欢？点选沙发或地毯去搜索替换
+            </button>
+            <button type="button" className="btn btn-primary btn-block" onClick={onFindProducts}>
+              <ShoppingBag size={16} />
+              跳过替换 · 进入产品区找材料商家
+            </button>
+            <button type="button" className="btn btn-ghost btn-block" onClick={onBackToConfig}>
+              返回上一步 · 重新选概念图
+            </button>
+          </>
+        )}
       </div>
 
       <style>{`
@@ -156,14 +198,14 @@ export function EffectShowcase({
           font-size: .72rem;
           font-weight: 600;
         }
-        .actions {
-          margin-top: 14px;
+        .under-actions {
+          margin-top: 12px;
           display: grid;
           gap: 8px;
           opacity: 0;
-          transition: .4s ease .1s;
+          transition: .4s ease .08s;
         }
-        .actions.in { opacity: 1; }
+        .under-actions.in { opacity: 1; }
       `}</style>
     </section>
   )

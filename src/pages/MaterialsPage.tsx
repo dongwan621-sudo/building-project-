@@ -100,11 +100,13 @@ export function MaterialsPage() {
       <p className="brand muted" style={{ marginBottom: 6 }}>
         {t('materials.brand')}
       </p>
-      <h1 className="h2">满意效果后 · 点选产品找商家购买</h1>
+      <h1 className="h2">产品区 · 找材料与商家</h1>
       <p className="lead">
         {focusCategory === 'sofa'
-          ? '已优先列出效果图中的沙发等软装产品，点进商家查看报价与细节，可发起购买询价。'
-          : '根据扫描三维空间与最终效果自动匹配相关产品。勾选用料后连接商家看报价，按产品购买。'}
+          ? '已优先列出效果图中的沙发等软装产品；点材料或商家可查看背景与过往施工案例，再询价购买。'
+          : focusCategory === 'curtain'
+            ? '已优先列出地毯/织物相关产品；点材料或商家可查看背景与过往施工案例。'
+            : '根据最终效果匹配相关材料。勾选后连接商家，可查看商家背景与过往项目案例。'}
         {room
           ? ` · ${room.name} ${room.areaSqm.toFixed(1)}㎡ / ${project.floorPlan?.ceilingHeightM ?? 2.8}m`
           : ''}
@@ -144,7 +146,11 @@ export function MaterialsPage() {
 
       <section className="stack" style={{ marginTop: 12 }}>
         <p className="section-label">
-          {focusCategory === 'sofa' ? '相关产品 · 沙发优先' : '相关产品 / 用料（可多选）'}
+          {focusCategory === 'sofa'
+            ? '相关产品 · 沙发优先'
+            : focusCategory === 'curtain'
+              ? '相关产品 · 地毯 / 织物优先'
+              : '相关产品 / 用料（可多选）'}
         </p>
         {orderedLines.map((line) => {
           const merchant = getMerchant(line.sku.merchantId)

@@ -4,7 +4,6 @@ import {
   Box,
   ImagePlus,
   MessageSquare,
-  ShoppingBag,
   Sparkles,
   Trash2,
 } from 'lucide-react'
@@ -23,7 +22,7 @@ import {
 } from '../lib/mockAi'
 import type { StyleReference } from '../types'
 
-type SpacePhase = 'config' | 'showcase' | 'replace'
+type SpacePhase = 'config' | 'showcase' | 'replace' | 'final'
 
 function roomTypeToFurnitureKey(type: string): string {
   switch (type) {
@@ -60,6 +59,8 @@ export function SpacePage() {
   const [localEffectUrl, setLocalEffectUrl] = useState<string | null>(null)
   const [activeRenderId, setLocalRenderId] = useState<string | null>(null)
   const [phase, setPhase] = useState<SpacePhase>('config')
+  const [replacedLabel, setReplacedLabel] = useState<string | null>(null)
+  const [productFocus, setProductFocus] = useState('sofa')
   const [viewMode, setViewMode] = useState<'structure' | 'effect' | 'split'>(
     'structure',
   )
@@ -204,7 +205,7 @@ export function SpacePage() {
       addMessage({
         id: `m-${Date.now()}`,
         role: 'assistant',
-        content: `已在三维空间「${activeRoom.name}」按概念图生成效果。请先查看展示；若不喜欢沙发可上传喜欢的款式更换，再按产品找商家购买。`,
+        content: `已在三维空间「${activeRoom.name}」按概念图生成效果。请先查看展示；若不喜欢沙发或地毯，可点选后搜索/拍照替换，再进入产品区找材料与商家。`,
         createdAt: Date.now(),
         attachments: result.imageUrl ? [result.imageUrl] : undefined,
       })
@@ -215,25 +216,27 @@ export function SpacePage() {
     }
   }
 
-  async function replaceSofa(params: {
+  async function replaceItem(params: {
     itemLabel: string
     fromLabel: string
     toLabel: string
     likedItemUrl: string
+    focusCategory: string
   }) {
     if (busy || !localEffectUrl) return
     const ref: StyleReference = {
       id: `st-item-${Date.now()}`,
-      name: `喜欢的${params.itemLabel}`,
+      name: params.toLabel || `喜欢的${params.itemLabel}`,
       dataUrl: params.likedItemUrl,
       tags: [params.itemLabel, '单品替换', params.toLabel],
       uploadedAt: Date.now(),
     }
     addStyleRef(ref)
+    setProductFocus(params.focusCategory)
     addMessage({
       id: `m-${Date.now()}`,
       role: 'user',
-      content: `不喜欢效果图里的${params.fromLabel}，上传喜欢的${params.itemLabel}更换为「${params.toLabel}」`,
+      content: `不喜欢效果图里的${params.fromLabel}，选定「${params.toLabel}」作为喜欢的${params.itemLabel}进行替换`,
       createdAt: Date.now(),
       attachments: [params.likedItemUrl],
     })
@@ -242,7 +245,7 @@ export function SpacePage() {
     setProgress(0)
     setLabel(`更换${params.itemLabel}…`)
     const draftId = `rd-draft-${Date.now()}`
-    const prompt = `在「${activeRoom.name}」当前效果中，把${params.fromLabel}替换为用户上传的喜欢的${params.itemLabel}`
+    const prompt = `在「${activeRoom.name}」当前效果中，把${params.fromLabel}替换为用户选定的喜欢的${params.itemLabel}`
     const parentId = activeRenderId ?? undefined
 
     addRender({
@@ -291,12 +294,13 @@ export function SpacePage() {
       if (result.imageUrl) {
         setLocalEffectUrl(result.imageUrl)
         setViewMode('effect')
-        setPhase('showcase')
+        setReplacedLabel(params.toLabel || params.itemLabel)
+        setPhase('final')
       }
       addMessage({
         id: `m-${Date.now()}`,
         role: 'assistant',
-        content: `已更换${params.itemLabel}。可继续微调，或按「${params.itemLabel}」等产品找商家查看报价并购买。`,
+        content: `最终效果已生成（已换${params.itemLabel}）。可保存效果图，或进入产品区查找相关材料与商家、查看施工案例。`,
         createdAt: Date.now(),
         attachments: result.imageUrl ? [result.imageUrl] : undefined,
       })
@@ -307,12 +311,16 @@ export function SpacePage() {
     }
   }
 
-  function goMerchantsForSofa() {
+  function goProductArea(focus = productFocus) {
     const rid =
       activeRenderId ??
       project.renders.find((r) => r.status === 'ready' && r.imageUrl)?.id
     if (!rid) return
-    navigate(`/materials/${rid}?focus=sofa`)
+    navigate(`/materials/${rid}?focus=${encodeURIComponent(focus)}`)
+  }
+
+  function saveEffect() {
+    navigate('/renders')
   }
 
   return (
@@ -479,14 +487,17 @@ export function SpacePage() {
         </section>
       )}
 
-      {phase === 'showcase' && concept && roomEffect && (
+      {(phase === 'showcase' || phase === 'final') && concept && roomEffect && (
         <EffectShowcase
           roomName={activeRoom.name}
           conceptUrl={concept.dataUrl}
           conceptName={concept.name}
           effectUrl={roomEffect}
-          onReplaceSofa={() => setPhase('replace')}
-          onFindMerchants={goMerchantsForSofa}
+          stage={phase === 'final' ? 'final' : 'review'}
+          replacedLabel={replacedLabel}
+          onReplaceItem={() => setPhase('replace')}
+          onFindProducts={() => goProductArea()}
+          onSave={saveEffect}
           onBackToConfig={() => {
             setPhase('config')
             setViewMode('structure')
@@ -500,23 +511,14 @@ export function SpacePage() {
             roomName={activeRoom.name}
             currentImage={roomEffect}
             busy={busy}
-            onReplace={(p) => void replaceSofa(p)}
+            onReplace={(p) => void replaceItem(p)}
           />
           <div className="stack" style={{ marginTop: 8 }}>
             <button
               type="button"
-              className="btn btn-primary btn-block"
-              disabled={busy}
-              onClick={goMerchantsForSofa}
-            >
-              <ShoppingBag size={16} />
-              更换完成后 · 找沙发商家购买
-            </button>
-            <button
-              type="button"
               className="btn btn-ghost btn-block"
               disabled={busy}
-              onClick={() => setPhase('showcase')}
+              onClick={() => setPhase(replacedLabel ? 'final' : 'showcase')}
             >
               返回效果展示
             </button>
@@ -533,15 +535,6 @@ export function SpacePage() {
           >
             <Sparkles size={18} />
             根据概念图生成想要的效果
-          </button>
-        )}
-        {roomEffect && phase !== 'config' && (
-          <button
-            className="btn btn-ghost btn-block"
-            disabled={busy}
-            onClick={() => navigate('/renders')}
-          >
-            下载空间效果图
           </button>
         )}
         <button
